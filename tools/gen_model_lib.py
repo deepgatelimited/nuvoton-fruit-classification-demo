@@ -60,8 +60,9 @@ BUILTIN_NAMES = {v: k for k, v in vars(BuiltinOperator).items() if k.isupper()}
 
 
 def run_vela(tflite: Path, out_dir: Path, raw: bool) -> None:
-    vela = Path(sys.executable).parent / "vela"
-    cmd = [str(vela) if vela.exists() else "vela", str(tflite), *VELA_FLAGS,
+    # Vela as a module of this Python: it works wherever this folder is, and from any environment
+    # that has ethos-u-vela installed.
+    cmd = [sys.executable, "-m", "ethosu.vela", str(tflite), *VELA_FLAGS,
            f"--config={VELA_INI}", f"--output-dir={out_dir}"]
     if raw:
         cmd.append("--output-format=raw")

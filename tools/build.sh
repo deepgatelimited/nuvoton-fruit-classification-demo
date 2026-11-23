@@ -11,6 +11,13 @@ mkdir -p "$ROOT/build" "$ROOT/firmware/generated"
 printf '/* Written by tools/build.sh on every build. */\n#define BUILD_ID "%s"\n' "$BUILD_ID" > "$ROOT/firmware/generated/build_id.h"
 printf '%s\n' "$BUILD_ID" > "$ROOT/build/build_id.txt"
 
+# CMake remembers the folder it was first run in. After a move, a rename or a copy of this
+# folder, start its cache fresh, so the build needs no manual clean-up.
+CACHE="$ROOT/build/CMakeCache.txt"
+if [ -f "$CACHE" ] && ! grep -q "^CMAKE_HOME_DIRECTORY:INTERNAL=$ROOT/firmware\$" "$CACHE"; then
+  rm -rf "$CACHE" "$ROOT/build/CMakeFiles"
+fi
+
 if ! { cmake -S "$ROOT/firmware" -B "$ROOT/build" -G Ninja \
          -DCMAKE_TOOLCHAIN_FILE="$ROOT/firmware/cmake/arm-none-eabi-m55.cmake" "$@" \
        && cmake --build "$ROOT/build"; } > "$LOG" 2>&1; then

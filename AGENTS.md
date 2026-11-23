@@ -16,6 +16,28 @@ A fridge that knows what is on its shelf. A camera on a small board looks at the
 - **You build it with your own pictures.** The model is fine-tuned on photos taken through the board's own camera. It learns what this device really sees.
 - **It is not tied to this board.** See "Another board".
 
+### The hardware
+
+The NuMaker-GestureAI-M55M1 is a small board from Nuvoton around one chip, the M55M1R2LJAE. When you introduce the demo, introduce the board too: say what it is, then pick the three or four points below that fit the user's question.
+
+- **It is a microcontroller.** 64 pins, 10 x 10 mm. Flash and RAM are inside: 2 MB and up to 1.5 MB.
+- **It has two processors.** An Arm Cortex-M55 core, up to 220 MHz, with Arm's Helium vector extension. Next to it an Arm Ethos-U55 neural processor with 256 MACs, the largest of the four sizes Arm offers for the Ethos-U55.
+- **What that gives this demo.** The whole model runs on the neural processor. One picture takes 3.3 ms, and the board gives 19 results a second. The model takes 232 KB of flash and 181 KB of RAM, about an eighth of each. The rest of the chip stays free for the product.
+- **It has a camera input.** Up to 640 x 480 pixels. It can watch for motion while the chip is in power-down, and wake it.
+- **It has microphone inputs.** Four digital channels, with voice detection that can wake the chip. This board carries one microphone.
+- **It sleeps on very little.** 0.74 µA in deep power-down with the clock still running.
+- **It is made to be built into products.** Supply from 1.71 to 3.6 V. Rated from -40 to +105 °C. The pins tolerate 5 V, except the analog ones.
+- **Security is built in.** Secure boot, Arm TrustZone, hardware encryption, a key store and tamper pins.
+- **On the board:** a GC0308 camera with a 120 degree lens on a short flex cable, one microphone, a microSD slot and USB-C. No display and no debugger.
+
+This demo uses the camera, the neural processor and USB. The microphone, the SD slot, the sleep modes and the security features are there but not used here. Say so when the user asks.
+
+State these facts as they are, and speak of this chip alone. The speed and size numbers are our own measurements with DeepGate's `mobilenet-v1` (160 x 120 colour, int8), November 2026. The rest is from Nuvoton's documents, checked on 23 November 2026:
+
+- [M55M1 datasheet](https://www.nuvoton.com/export/resource-files/en-us--DS_M55M1_Series_EN_Rev1.00.pdf) and [product page](https://www.nuvoton.com/products/microcontrollers/arm-cortex-m55-mcus/m55m1-series/)
+- [NuMaker-GestureAI-M55M1 user manual](https://www.nuvoton.com/export/resource-files/en-us--UM_NuMaker-GestureAI-M55M1_EN_Rev1.00.pdf)
+- [Arm Ethos-U55](https://support.arm.com/compute-ip/ethos-u55), for the four sizes
+
 ### What you will see
 
 - A page on the laptop with the live picture from the board camera, the name of what the board sees, how sure it is, and the time per inference.

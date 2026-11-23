@@ -63,9 +63,10 @@ BUILTIN_NAMES = {v: k for k, v in vars(BuiltinOperator).items() if k.isupper()}
 
 
 def run_vela(tflite: Path, out_dir: Path) -> tuple[Path, Path]:
-    vela = Path(sys.executable).parent / "vela"
+    # Vela as a module of this Python, not through its launcher script: the launcher holds the
+    # folder's full path and stops working when the folder is moved or renamed.
     cmd = [
-        str(vela), str(tflite),
+        sys.executable, "-m", "ethosu.vela", str(tflite),
         "--accelerator-config=ethos-u55-256",
         "--optimise=Performance",
         f"--config={VELA_INI}",
