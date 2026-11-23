@@ -1,0 +1,23 @@
+# Build output, downloads and local tools
+build/
+third_party/
+.venv/
+deepgate-downloads/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Training photos and test pictures
+dataset/
+*.png
+*.jpg
+*.jpeg
+*.heic
+
+# Local setup of tools and agents: may hold paths, names or keys
+.mcp.json
+.claude/
+.env*
+
+# Written by tools/gen_model.py and tools/build.sh
+firmware/generated/

@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo recorder</title>
+<style>
+  :root {
+    --bg: #12100e;
+    --panel: #1c1916;
+    --line: #2e2924;
+    --text: #f4efe9;
+    --muted: #9c9288;
+    --accent: #ffb14a;
+    --ok: #63d297;
+    --off: #e0705c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  header, footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 28px;
+  }
+  header { border-bottom: 1px solid var(--line); }
+  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; flex-wrap: wrap; }
+  .brand { font-size: 18px; font-weight: 600; }
+  .right { display: flex; align-items: center; gap: 20px; }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--off); }
+  .online .dot { background: var(--ok); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 28px;
+    padding: 28px;
+    align-items: start;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .camera {
+    position: relative;
+    background: #000;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+  }
+  .camera img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .camera .tag {
+    position: absolute; left: 14px; top: 14px;
+    background: rgba(18, 16, 14, 0.72);
+    padding: 5px 10px; border-radius: 6px;
+    font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .camera .overlay {
+    position: absolute; inset: 0;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(18, 16, 14, 0.82); color: var(--muted); font-size: 18px;
+  }
+  body:not(.online) .camera .offline { display: flex; }
+  .camera .count {
+    background: rgba(18, 16, 14, 0.55);
+    color: var(--text); font-size: 120px; font-weight: 650;
+  }
+  body.counting .camera .count { display: flex; }
+  .camera .progress { position: absolute; left: 0; right: 0; bottom: 0; display: none; }
+  body.recording .camera .progress { display: block; }
+  body.recording .camera { border-color: var(--off); }
+  .progress .label {
+    display: flex; justify-content: space-between; gap: 12px;
+    padding: 10px 14px; background: rgba(18, 16, 14, 0.78);
+    font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .progress .label .rec { color: var(--off); }
+  .progress .track { height: 6px; background: var(--line); }
+  .progress .track span { display: block; height: 100%; width: 0; background: var(--off); transition: width 0.2s linear; }
+  /* Something moves: the recorder waits. */
+  body.recording.moving .camera { border-color: var(--accent); }
+  body.recording.moving .progress .label .rec { color: var(--accent); }
+  /* A short flash each time a photo is kept. */
+  .camera .shot { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .camera .shot.go { animation: shot 0.3s ease-out; }
+  @keyframes shot { from { opacity: 0.5; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .camera .shot.go { animation: none; } }
+
+  .side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .eyebrow { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  form { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; gap: 10px; margin-top: 10px; }
+  input, select, button {
+    font: inherit; color: var(--text);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; min-width: 0;
+  }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { cursor: pointer; font-weight: 600; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1c1407; padding: 12px 22px; }
+  body.recording button.primary, body.counting button.primary { background: var(--off); border-color: var(--off); color: #fff; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .hint { color: var(--muted); font-size: 14px; margin-top: 8px; min-height: 20px; }
+  .hint.error { color: var(--off); }
+  .option { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; cursor: pointer; }
+  .option input { width: 16px; height: 16px; padding: 0; margin: 0; accent-color: var(--accent); }
+
+  .classes { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+  .class {
+    display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto; gap: 14px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 10px 10px;
+  }
+  .class.active { border-color: var(--off); }
+  .class img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; background: #000; display: block; cursor: pointer; }
+  .class.open { border-color: var(--accent); }
+  .class .name { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
+  .class .n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .class .n.enough { color: var(--ok); }
+  .class button { padding: 6px 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .class button.sure { background: var(--off); border-color: var(--off); color: #fff; font-weight: 600; }
+  .none { color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; padding: 18px; }
+  .photos-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .photos-head button { padding: 4px 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .photos {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px;
+    margin-top: 10px; max-height: 300px; overflow-y: auto;
+  }
+  .photos figure { position: relative; margin: 0; }
+  .photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #000; display: block; }
+  .photos button {
+    position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0;
+    border-radius: 50%; font-size: 15px; line-height: 1; background: rgba(18, 16, 14, 0.82);
+  }
+  .ready {
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: var(--muted);
+  }
+  .ready.yes { border-color: var(--ok); color: var(--text); }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; padding: 16px; gap: 18px; }
+    header, footer { padding: 14px 16px; }
+    .camera .count { font-size: 80px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Photo recorder</div>
+  <div class="right">
+    <a href="/">Live result</a>
+    <div class="status"><span class="dot"></span><span id="status">Board offline</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="camera">
+    <img id="camera" alt="Live picture from the board camera">
+    <div class="tag">Live from the board camera</div>
+    <div class="overlay offline">Waiting for the board</div>
+    <div class="overlay count" id="count"></div>
+    <div class="shot" id="shot"></div>
+    <div class="progress">
+      <div class="label"><span><span class="rec" id="rec-state">Recording</span> <span id="rec-label"></span></span><span id="rec-count"></span></div>
+      <div class="track"><span id="rec-bar"></span></div>
+    </div>
+  </section>
+
+  <section class="side">
+    <div>
+      <div class="eyebrow">Record a class</div>
+      <form id="form">
+        <input id="label" placeholder="Class name, for example apple" autocomplete="off" maxlength="32" aria-label="Class name">
+        <select id="amount" aria-label="Number of photos">
+          <option value="20">20</option>
+          <option value="40" selected>40</option>
+          <option value="80">80</option>
+        </select>
+        <button class="primary" id="go" type="submit">Record</button>
+      </form>
+      <label class="option"><input type="checkbox" id="still" checked> Take a photo only while nothing moves</label>
+      <div class="hint" id="hint"></div>
+    </div>
+
+    <div>
+      <div class="eyebrow">Classes</div>
+      <div class="classes" id="classes"><div class="none">No photos yet.</div></div>
+    </div>
+
+    <div id="photos-box" hidden>
+      <div class="photos-head">
+        <div class="eyebrow" id="photos-title"></div>
+        <button type="button" id="photos-close">Close</button>
+      </div>
+      <div class="photos" id="photos"></div>
+    </div>
+
+    <div class="ready" id="ready"></div>
+  </section>
+</main>
+
+<footer>
+  <span>Photos come from the board camera over USB and stay on this computer, in dataset/</span>
+  <span>Next step: train on DeepGate</span>
+</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  // What to do, with and without the check for movement.
+  const HINTS = {
+    still: {
+      idle: "Place the object and take your hand away. A photo is taken when nothing moves. Then move the object to a new place.",
+      recording: "Recording. Hand out of the picture for each photo, then move the object.",
+    },
+    always: {
+      idle: "Show the object to the camera and move it a little while it records.",
+      recording: "Recording. Move the object a little.",
+    },
+  };
+  const hints = () => HINTS[$("still").checked ? "still" : "always"];
+  let wasOnline = false;
+  let online = false;
+  let recording = null;       // {label, taken, total} while the board records
+  let countdown = null;       // timer id while the 3, 2, 1 runs
+  let lastShown = "";
+  let openClass = null;       // the class whose photos are shown, and how many it had when they were loaded
+  let openCount = -1;
+  let lastData = null;        // the dataset as last fetched, to draw the classes again without asking
+  let armed = null;           // the class whose Remove was pressed once; a second press removes it
+  let armedTimer = null;
+
+  function hint(text, isError) {
+    $("hint").textContent = text || hints().idle;
+    $("hint").classList.toggle("error", !!isError);
+  }
+
+  async function post(path, body) {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "The request failed.");
+    return data;
+  }
+
+  function cleanName(text) {
+    return text.trim().toLowerCase().replace(/\s+/g, "_");
+  }
+
+  function buttons() {
+    const busy = !!recording || countdown !== null;
+    $("go").textContent = busy ? "Stop" : "Record";
+    $("go").disabled = !online && !busy;
+    $("label").disabled = busy;
+    $("amount").disabled = busy;
+    $("still").disabled = busy;
+  }
+
+  function stopCountdown() {
+    clearInterval(countdown);
+    countdown = null;
+    document.body.classList.remove("counting");
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (countdown !== null) { stopCountdown(); hint(""); buttons(); return; }
+    if (recording) { await post("/api/stop", {}).catch(() => {}); return; }
+
+    const label = cleanName($("label").value);
+    if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(label)) {
+      hint("Enter a class name first: letters, digits, - and _.", true);
+      $("label").focus();
+      return;
+    }
+    $("label").value = label;
+    hint("Get ready.");
+    let left = 3;
+    $("count").textContent = left;
+    document.body.classList.add("counting");
+    countdown = setInterval(async () => {
+      left -= 1;
+      if (left > 0) { $("count").textContent = left; return; }
+      stopCountdown();
+      try {
+        await post("/api/record", { label, count: Number($("amount").value), only_still: $("still").checked });
+        hint(hints().recording);
+      } catch (err) {
+        hint(err.message, true);
+      }
+      buttons();
+    }, 1000);
+    buttons();
+  });
+
+  $("label").addEventListener("input", () => hint(""));
+  $("still").addEventListener("change", () => hint(""));
+
+  // The photos of one class, each with a button that takes it out.
+  async function showPhotos(name) {
+    openClass = name;
+    lastShown = "";
+    await loadPhotos();
+    refresh();
+  }
+
+  function closePhotos() {
+    openClass = null;
+    openCount = -1;
+    lastShown = "";
+    $("photos-box").hidden = true;
+    refresh();
+  }
+
+  async function loadPhotos() {
+    const name = openClass;
+    let photos;
+    try {
+      const r = await fetch("/api/photos/" + encodeURIComponent(name));
+      if (!r.ok) { closePhotos(); return; }
+      photos = (await r.json()).photos;
+    } catch (err) { return; }
+    if (name !== openClass) return;
+    openCount = photos.length;
+    $("photos-title").textContent = "Photos of " + name + ". The cross takes one out.";
+    const box = $("photos");
+    if (box.dataset.label !== name) { box.textContent = ""; box.dataset.label = name; }
+    // Only add what is new and drop what is gone, so the pictures do not reload while recording.
+    const wanted = new Set(photos);
+    for (const figure of [...box.children]) if (!wanted.has(figure.dataset.photo)) figure.remove();
+    const shown = new Set([...box.children].map((figure) => figure.dataset.photo));
+    for (const photo of photos) {
+      if (shown.has(photo)) continue;
+      const figure = document.createElement("figure");
+      figure.dataset.photo = photo;
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.alt = photo;
+      img.src = "/api/photo/" + encodeURIComponent(name) + "/" + encodeURIComponent(photo);
+      const out = document.createElement("button");
+      out.type = "button";
+      out.textContent = "\u00d7";
+      out.title = "Take this photo out. It moves to build/trash.";
+      out.setAttribute("aria-label", "Take the photo " + photo + " out");
+      out.addEventListener("click", async () => {
+        try { await post("/api/remove-photo", { label: name, photo }); } catch (err) { hint(err.message, true); }
+        await loadPhotos();
+        refresh();
+      });
+      figure.append(img, out);
+      box.append(figure);
+    }
+    $("photos-box").hidden = false;
+  }
+
+  $("photos-close").addEventListener("click", closePhotos);
+
+  function redraw() {
+    lastShown = "";
+    if (lastData) renderClasses(lastData);
+  }
+
+  function disarm() {
+    clearTimeout(armedTimer);
+    armed = null;
+    redraw();
+  }
+
+  // Remove asks on the button itself: the first press arms it, the second removes the class.
+  // The page asks no browser dialog, because an embedded browser may not show one.
+  async function remove(name) {
+    if (armed !== name) {
+      clearTimeout(armedTimer);
+      armed = name;
+      armedTimer = setTimeout(disarm, 4000);
+      redraw();
+      return;
+    }
+    disarm();
+    try {
+      await post("/api/remove", { label: name });
+      hint("Removed " + name + ". It is in build/trash.");
+    } catch (err) { hint(err.message, true); }
+    refresh();
+  }
+
+  function renderClasses(data) {
+    lastData = data;
+    const key = JSON.stringify(data) + "|" + (recording ? recording.label : "") + "|" + openClass + "|" + armed;
+    if (key === lastShown) return;
+    lastShown = key;
+
+    const box = $("classes");
+    box.textContent = "";
+    if (!data.classes.length) {
+      const none = document.createElement("div");
+      none.className = "none";
+      none.textContent = "No photos yet.";
+      box.append(none);
+    }
+    for (const c of data.classes) {
+      const row = document.createElement("div");
+      row.className = "class" + (recording && recording.label === c.name ? " active" : "") + (openClass === c.name ? " open" : "");
+      const img = document.createElement("img");
+      img.alt = "Latest photo of " + c.name;
+      img.title = "Show the photos of " + c.name;
+      img.addEventListener("click", () => (openClass === c.name ? closePhotos() : showPhotos(c.name)));
+      img.src = "/api/photo/" + encodeURIComponent(c.name) + "/" + encodeURIComponent(c.latest);
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = c.name;
+      name.title = "Add more photos to " + c.name;
+      name.addEventListener("click", () => { if (!$("label").disabled) { $("label").value = c.name; $("label").focus(); } });
+      const n = document.createElement("div");
+      n.className = "n" + (c.count >= data.min_per_class ? " enough" : "");
+      n.textContent = c.count + (c.count === 1 ? " photo" : " photos");
+      const del = document.createElement("button");
+      del.type = "button";
+      const sure = armed === c.name;
+      del.textContent = sure ? "Remove " + n.textContent + "?" : "Remove";
+      del.className = sure ? "sure" : "";
+      n.hidden = sure;
+      del.addEventListener("click", () => remove(c.name));
+      row.append(img, name, n, del);
+      box.append(row);
+    }
+
+    // Keep the open photos in step with the class: new photos arrive, or the class is removed.
+    if (openClass) {
+      const open = data.classes.find((c) => c.name === openClass);
+      if (!open) closePhotos();
+      else if (open.count !== openCount) loadPhotos();
+    }
+
+    const ready = $("ready");
+    const total = data.classes.reduce((sum, c) => sum + c.count, 0);
+    ready.classList.toggle("yes", !data.missing.length);
+    ready.textContent = data.missing.length
+      ? "Before training, DeepGate needs " + data.missing.join(", and ") + "."
+      : "Ready for training: " + data.classes.length + " classes, " + total + " photos.";
+  }
+
+  async function refresh() {
+    try { renderClasses(await (await fetch("/api/dataset")).json()); } catch (err) { /* the server restarts */ }
+  }
+
+  function show(s) {
+    online = !!s.online;
+    document.body.classList.toggle("online", online);
+    $("status").textContent = online ? "Board online" + (s.build ? ", build " + s.build : "") : "Board offline";
+    if (online && !wasOnline) $("camera").src = "/camera.mjpg?t=" + Date.now();
+    wasOnline = online;
+
+    const before = recording;
+    recording = s.recording || null;
+    document.body.classList.toggle("recording", !!recording);
+    document.body.classList.toggle("moving", !!(recording && recording.moving));
+    if (recording) {
+      $("rec-state").textContent = recording.moving ? "Waiting, something moves" : "Recording";
+      if (before && recording.taken > before.taken) {
+        const shot = $("shot");
+        shot.classList.remove("go");
+        void shot.offsetWidth;      // restart the flash
+        shot.classList.add("go");
+      }
+      $("rec-label").textContent = recording.label;
+      $("rec-count").textContent = recording.taken + " / " + recording.total;
+      $("rec-bar").style.width = (100 * recording.taken / recording.total) + "%";
+    }
+    if (before && !recording && s.last_record) {
+      const r = s.last_record;
+      hint(r.ended === "done"
+        ? "Saved " + r.taken + " photos of " + r.label + ". Record the next class."
+        : "Stopped after " + r.taken + " of " + r.total + " photos of " + r.label + (r.ended === "stopped" ? "." : ": " + r.ended + "."),
+        r.ended !== "done" && r.ended !== "stopped");
+      if (r.ended === "done") { $("label").value = ""; }
+      refresh();
+    }
+    if (!!before !== !!recording) buttons();
+  }
+
+  function connect() {
+    const events = new EventSource("/events");
+    events.onmessage = (e) => { show(JSON.parse(e.data)); buttons(); };
+    events.onerror = () => { events.close(); show({ online: false }); buttons(); setTimeout(connect, 1000); };
+  }
+
+  hint("");
+  buttons();
+  refresh();
+  setInterval(refresh, 700);
+  connect();
+</script>
+</body>
+</html>

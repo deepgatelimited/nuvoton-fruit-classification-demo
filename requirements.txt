@@ -1,0 +1,5 @@
+# Host tools for the demo. Installed into .venv by ./board setup.
+ethos-u-vela==5.2.0   # compiles the model for the Ethos-U55
+pyserial==3.5         # USB serial link to the board
+pillow>=10            # camera pictures
+numpy                 # comes with Vela in the version it needs; the recorder compares photos with it

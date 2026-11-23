@@ -1,0 +1,41 @@
+{
+  "model": "person_detect.tflite",
+  "target": "Nuvoton M55M1, Ethos-U55 with 256 MACs",
+  "vela_flags": [
+    "--accelerator-config=ethos-u55-256",
+    "--optimise=Performance",
+    "--memory-mode=Shared_Sram",
+    "--system-config=Ethos_U55_High_End_Embedded"
+  ],
+  "compile_flags": [
+    "-mcpu=cortex-m55",
+    "-mfloat-abi=hard",
+    "-mthumb",
+    "-O2",
+    "-std=gnu11",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-DMODEL_ARENA_SECTION=\".bss.NoInit.activation_buf_sram\""
+  ],
+  "float_abi": "hard",
+  "flash_bytes": 239412,
+  "arena_bytes": 74480,
+  "input_shape": [
+    1,
+    96,
+    96,
+    1
+  ],
+  "output_shape": [
+    1,
+    2
+  ],
+  "labels": [
+    "no_person",
+    "person"
+  ],
+  "output_is_logits": false,
+  "needs": [
+    "Arm Ethos-U core driver: ethosu_reserve_driver, ethosu_invoke_v3, ethosu_release_driver"
+  ]
+}
