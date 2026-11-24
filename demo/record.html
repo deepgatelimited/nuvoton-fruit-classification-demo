@@ -4,182 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photo recorder</title>
-<style>
-  :root {
-    --bg: #12100e;
-    --panel: #1c1916;
-    --line: #2e2924;
-    --text: #f4efe9;
-    --muted: #9c9288;
-    --accent: #ffb14a;
-    --ok: #63d297;
-    --off: #e0705c;
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
-    display: flex;
-    flex-direction: column;
-  }
-  header, footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 18px 28px;
-  }
-  header { border-bottom: 1px solid var(--line); }
-  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; flex-wrap: wrap; }
-  .brand { font-size: 18px; font-weight: 600; }
-  .right { display: flex; align-items: center; gap: 20px; }
-  .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--off); }
-  .online .dot { background: var(--ok); }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-
-  main {
-    flex: 1;
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: 28px;
-    padding: 28px;
-    align-items: start;
-    max-width: 1400px;
-    width: 100%;
-    margin: 0 auto;
-  }
-  .camera {
-    position: relative;
-    background: #000;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    overflow: hidden;
-    aspect-ratio: 4 / 3;
-  }
-  .camera img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .camera .tag {
-    position: absolute; left: 14px; top: 14px;
-    background: rgba(18, 16, 14, 0.72);
-    padding: 5px 10px; border-radius: 6px;
-    font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
-  }
-  .camera .overlay {
-    position: absolute; inset: 0;
-    display: none; align-items: center; justify-content: center;
-    background: rgba(18, 16, 14, 0.82); color: var(--muted); font-size: 18px;
-  }
-  body:not(.online) .camera .offline { display: flex; }
-  .camera .count {
-    background: rgba(18, 16, 14, 0.55);
-    color: var(--text); font-size: 120px; font-weight: 650;
-  }
-  body.counting .camera .count { display: flex; }
-  .camera .progress { position: absolute; left: 0; right: 0; bottom: 0; display: none; }
-  body.recording .camera .progress { display: block; }
-  body.recording .camera { border-color: var(--off); }
-  .progress .label {
-    display: flex; justify-content: space-between; gap: 12px;
-    padding: 10px 14px; background: rgba(18, 16, 14, 0.78);
-    font-weight: 600; font-variant-numeric: tabular-nums;
-  }
-  .progress .label .rec { color: var(--off); }
-  .progress .track { height: 6px; background: var(--line); }
-  .progress .track span { display: block; height: 100%; width: 0; background: var(--off); transition: width 0.2s linear; }
-  /* Something moves: the recorder waits. */
-  body.recording.moving .camera { border-color: var(--accent); }
-  body.recording.moving .progress .label .rec { color: var(--accent); }
-  /* A short flash each time a photo is kept. */
-  .camera .shot { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-  .camera .shot.go { animation: shot 0.3s ease-out; }
-  @keyframes shot { from { opacity: 0.5; } to { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .camera .shot.go { animation: none; } }
-
-  .side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-  .eyebrow { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-  form { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; gap: 10px; margin-top: 10px; }
-  input, select, button {
-    font: inherit; color: var(--text);
-    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-    padding: 12px 14px; min-width: 0;
-  }
-  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  button { cursor: pointer; font-weight: 600; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #1c1407; padding: 12px 22px; }
-  body.recording button.primary, body.counting button.primary { background: var(--off); border-color: var(--off); color: #fff; }
-  button:disabled { opacity: 0.45; cursor: default; }
-  .hint { color: var(--muted); font-size: 14px; margin-top: 8px; min-height: 20px; }
-  .hint.error { color: var(--off); }
-  .option { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; cursor: pointer; }
-  .option input { width: 16px; height: 16px; padding: 0; margin: 0; accent-color: var(--accent); }
-
-  .classes { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-  .class {
-    display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto auto; gap: 10px 12px; align-items: center;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 10px 10px;
-  }
-  .class.active { border-color: var(--off); }
-  .class img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; background: #000; display: block; cursor: pointer; }
-  .class.open { border-color: var(--accent); }
-  .class .name { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
-  .class .n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
-  .class .n.enough { color: var(--ok); }
-  .class button { padding: 6px 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
-  .class button.sure { background: var(--off); border-color: var(--off); color: #fff; font-weight: 600; }
-  .none { color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; padding: 18px; }
-  .photos-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .photos-head button { padding: 4px 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
-  .photos {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px;
-    margin-top: 10px; max-height: 300px; overflow-y: auto;
-  }
-  .photos figure { position: relative; margin: 0; }
-  .photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #000; display: block; }
-  .photos button {
-    position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0;
-    border-radius: 50%; font-size: 15px; line-height: 1; background: rgba(18, 16, 14, 0.82);
-  }
-  .ready {
-    border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: var(--muted);
-  }
-  .ready.yes { border-color: var(--ok); color: var(--text); }
-
-  @media (max-width: 860px) {
-    main { grid-template-columns: 1fr; padding: 16px; gap: 18px; }
-    header, footer { padding: 14px 16px; }
-    .camera .count { font-size: 80px; }
-  }
-</style>
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/assets/logo.svg">
 </head>
 <body>
-<header>
-  <div class="brand">Photo recorder</div>
+<header class="top">
+  <div class="brand">
+    <img src="/assets/logo.svg" alt="DeepGate">
+    <div class="rule"></div>
+    <h1>Photo recorder</h1>
+  </div>
   <div class="right">
-    <a href="/">Live result</a>
-    <div class="status"><span class="dot"></span><span id="status">Board offline</span></div>
+    <div class="status label"><span class="dot"></span><span id="status">Board offline</span></div>
+    <a class="button" href="/">Live result</a>
   </div>
 </header>
 
-<main>
-  <section class="camera">
-    <img id="camera" alt="Live picture from the board camera">
-    <div class="tag">Live from the board camera</div>
-    <div class="overlay offline">Waiting for the board</div>
-    <div class="overlay count" id="count"></div>
-    <div class="shot" id="shot"></div>
-    <div class="progress">
-      <div class="label"><span><span class="rec" id="rec-state">Recording</span> <span id="rec-label"></span></span><span id="rec-count"></span></div>
-      <div class="track"><span id="rec-bar"></span></div>
+<main class="recorder">
+  <section class="card shot-card">
+    <div class="camera">
+      <img id="camera" alt="Live picture from the board camera">
+      <span class="badge">Live</span>
+      <div class="offline">Waiting for the board</div>
+      <div class="count" id="count"></div>
+      <div class="shot" id="shot"></div>
+      <div class="progress">
+        <div class="state"><span><span class="rec" id="rec-state">Recording</span> · <span id="rec-label"></span></span><span id="rec-count"></span></div>
+        <div class="track"><span id="rec-bar"></span></div>
+      </div>
     </div>
   </section>
 
   <section class="side">
-    <div>
-      <div class="eyebrow">Record a class</div>
+    <div class="card">
+      <div class="orb peach"></div>
+      <div class="label">Record a class</div>
       <form id="form">
         <input id="label" placeholder="Class name, for example apple" autocomplete="off" maxlength="32" aria-label="Class name">
         <select id="amount" aria-label="Number of photos">
@@ -195,20 +54,20 @@
       <div class="hint" id="hint"></div>
     </div>
 
-    <div>
-      <div class="eyebrow">Classes</div>
+    <div class="card">
+      <div class="label">Classes</div>
       <div class="classes" id="classes"><div class="none">No photos yet.</div></div>
-    </div>
 
-    <div id="photos-box" hidden>
-      <div class="photos-head">
-        <div class="eyebrow" id="photos-title"></div>
-        <button type="button" id="photos-close">Close</button>
+      <div id="photos-box" hidden>
+        <div class="photos-head">
+          <div class="label" id="photos-title"></div>
+          <button type="button" id="photos-close">Close</button>
+        </div>
+        <div class="photos" id="photos"></div>
       </div>
-      <div class="photos" id="photos"></div>
-    </div>
 
-    <div class="ready" id="ready"></div>
+      <div class="ready" id="ready"></div>
+    </div>
   </section>
 </main>
 

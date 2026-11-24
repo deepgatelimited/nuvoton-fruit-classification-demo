@@ -45,3 +45,5 @@ Measured with DeepGate's `mobilenet-v1` (160 x 120 RGB, int8): the whole model r
 ## Licence
 
 Apache 2.0, see [`LICENSE`](LICENSE). `firmware/vendor/` holds Nuvoton's code under the same licence. Its [README](firmware/vendor/README.md) lists the origins and every change.
+
+`demo/assets/` holds the pages' style: the DeepGate logo, and the fonts Inter and JetBrains Mono under the SIL Open Font License, whose texts sit next to them.

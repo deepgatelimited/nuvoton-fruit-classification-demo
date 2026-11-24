@@ -1,0 +1,263 @@
+/* Both pages in DeepGate's style: Inter 400 and 500 with negative tracking,
+   JetBrains Mono 500 in capitals for labels and buttons, a #f5f5f5 canvas,
+   white cards with 1px hairlines, 16px card corners, 4px small corners, no
+   shadows and one pastel orb per page. Everything is served from this
+   computer: the pages load nothing from the internet. */
+@font-face { font-family: Inter; src: url(InterVariable.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url(JetBrainsMono-Medium.woff2) format("woff2"); font-weight: 500; font-display: block; }
+
+:root {
+  --canvas: #f5f5f5;
+  --card: #ffffff;
+  --tint: #f0efed;
+  --ink: #0c0a09;
+  --body: #4e4e4e;
+  --label: #57534e;
+  --muted: #777169;
+  --soft: #a8a29e;
+  --line: #e7e5e4;
+  --line-strong: #d6d3d1;
+  --primary: #292524;
+  --dark: #1c1917;
+  --ok: #16a34a;
+  --stop: #dc2626;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 16px/1.3 Inter, system-ui, sans-serif;
+  letter-spacing: -0.16px;
+  display: flex;
+  flex-direction: column;
+}
+[hidden] { display: none !important; }
+b, strong { font-weight: 500; }
+
+/* ---- shared pieces ---- */
+.label, .mono {
+  font-family: var(--mono); font-weight: 500; font-size: 13px; line-height: 16px;
+  letter-spacing: 0.65px; color: var(--label);
+}
+.label { text-transform: uppercase; }
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 40px; padding: 0 18px; min-width: 0;
+  border: 1px solid var(--line-strong); border-radius: 4px; background: none; color: var(--ink);
+  font-family: var(--mono); font-weight: 500; font-size: 14px; letter-spacing: 0.08px;
+  text-transform: uppercase; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+button:hover, .button:hover { border-color: var(--primary); }
+button:disabled { opacity: 0.45; cursor: default; border-color: var(--line-strong); }
+button.primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+button.primary:hover { background: var(--ink); border-color: var(--ink); }
+input:focus-visible, select:focus-visible, button:focus-visible, .button:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+
+/* ---- the top line: logo, page name, board state, the other page ---- */
+.top {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px;
+  padding: 24px 40px 0;
+}
+.brand { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.brand img { height: 40px; width: auto; display: block; }
+.brand .rule { width: 1px; height: 28px; background: var(--line); }
+.brand h1 { margin: 0; font-size: 24px; line-height: 28px; font-weight: 500; letter-spacing: -0.36px; white-space: nowrap; }
+.right { display: flex; align-items: center; gap: 20px; }
+.status { display: flex; align-items: center; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 4px; background: var(--soft); }
+.online .dot { background: var(--ok); }
+
+main {
+  flex: 1;
+  display: grid;
+  gap: 24px;
+  padding: 24px 40px;
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+}
+.card {
+  position: relative; overflow: hidden; min-width: 0;
+  padding: 24px 28px; border-radius: 16px; background: var(--card); border: 1px solid var(--line);
+}
+.card > * { position: relative; }
+.card > .orb {
+  position: absolute; top: -90px; right: -60px; width: 300px; height: 300px; border-radius: 150px;
+  filter: blur(50px); opacity: 0.28; pointer-events: none;
+}
+.mint { background: #a7e5d3; }
+.peach { background: #f4c5a8; }
+
+footer {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 24px;
+  padding: 0 40px 24px; font-size: 14px; line-height: 19.6px; color: var(--muted);
+}
+
+/* ---- the camera window ---- */
+.camera { position: relative; aspect-ratio: 4 / 3; border-radius: 4px; overflow: hidden; background: var(--dark); }
+.camera img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.badge {
+  position: absolute; left: 12px; top: 12px; z-index: 3; padding: 6px 9px; border-radius: 4px;
+  background: var(--primary); color: #ffffff; font-family: var(--mono); font-weight: 500;
+  font-size: 14px; line-height: 16px; letter-spacing: 0.7px; text-transform: uppercase; white-space: nowrap;
+  pointer-events: none;
+}
+body:not(.online) .badge { display: none; }
+/* No board yet: calm and grey, never an error. */
+.camera .offline {
+  position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center; gap: 10px;
+  background: var(--tint); color: var(--label); font-family: var(--mono); font-weight: 500;
+  font-size: 14px; letter-spacing: 0.7px; text-transform: uppercase;
+}
+.camera .offline::before {
+  content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--soft);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+body:not(.online) .camera .offline { display: flex; }
+/* The window under it turns grey too, so no dark edge shows at its round corners. */
+body:not(.online) .camera { background: var(--tint); }
+@keyframes breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+/* ---- live result page ---- */
+.live { grid-template-columns: minmax(0, 1fr); align-items: center; }
+.live .card {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: center;
+  padding: 28px;
+}
+.result { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.seen {
+  margin: 12px 0 0; font-size: clamp(40px, 5vw, 64px); line-height: 1.1; font-weight: 500;
+  letter-spacing: -0.03em; overflow-wrap: anywhere;
+}
+.confidence { display: flex; align-items: center; gap: 16px; }
+.confidence .mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { flex: 1; height: 6px; border-radius: 1px; background: var(--line); overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--primary); transition: width 0.25s ease; }
+.lead { margin: 0; font-size: 18px; line-height: 23.4px; letter-spacing: -0.18px; color: var(--body); }
+/* Three figures, each with its label under it. */
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); padding-top: 24px; }
+.figure { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 20px; }
+.figure:first-child { padding-left: 0; }
+.figure + .figure { border-left: 1px solid var(--line); }
+.kv {
+  font-size: clamp(28px, 3vw, 40px); line-height: 1.2; font-weight: 500; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* ---- photo recorder page ---- */
+.recorder { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+.recorder .shot-card { padding: 24px; }
+.side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.camera .count {
+  position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center;
+  background: rgba(28, 25, 23, 0.55); color: #ffffff;
+  font-size: 120px; font-weight: 500; letter-spacing: -5px; font-variant-numeric: tabular-nums;
+}
+body.counting .camera .count { display: flex; }
+.camera .progress { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: none; }
+body.recording .camera .progress { display: block; }
+.progress .state {
+  display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px;
+  background: rgba(41, 37, 36, 0.85); color: #ffffff; font-family: var(--mono); font-weight: 500;
+  font-size: 14px; line-height: 16px; letter-spacing: 0.7px; text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+/* Red while photos are taken. Grey while something moves and the recorder waits. */
+.progress .rec::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 8px;
+  background: var(--stop);
+}
+.progress .track { height: 6px; background: #44403c; }
+.progress .track span { display: block; height: 100%; width: 0; background: var(--stop); transition: width 0.2s linear; }
+body.recording .camera { outline: 2px solid var(--stop); outline-offset: 2px; }
+body.recording.moving .camera { outline-color: var(--soft); }
+body.recording.moving .progress .rec::before, body.recording.moving .progress .track span { background: var(--soft); }
+/* A short flash each time a photo is kept. */
+.camera .shot { position: absolute; inset: 0; background: #ffffff; opacity: 0; pointer-events: none; }
+.camera .shot.go { animation: shot 0.3s ease-out; }
+@keyframes shot { from { opacity: 0.5; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .camera .shot.go, .camera .offline::before { animation: none; }
+}
+
+.side .card { container-type: inline-size; }
+form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; margin-top: 14px; }
+/* A narrow card: the name gets a line of its own. */
+@container (max-width: 460px) {
+  form { grid-template-columns: minmax(0, 1fr) auto; }
+  form input { grid-column: 1 / -1; }
+}
+input, select {
+  height: 44px; padding: 0 14px; min-width: 0;
+  border: 1px solid var(--line-strong); border-radius: 4px; background: #ffffff; color: var(--ink);
+  font: inherit; letter-spacing: inherit;
+}
+input::placeholder { color: var(--muted); }
+input:disabled, select:disabled { background: var(--tint); color: var(--muted); }
+form button { height: 44px; padding: 0 24px; }
+body.recording button.primary, body.counting button.primary { background: var(--stop); border-color: var(--stop); }
+.option { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; cursor: pointer; }
+.option input { width: 16px; height: 16px; padding: 0; margin: 0; accent-color: var(--primary); }
+.hint { margin-top: 10px; min-height: 39px; font-size: 14px; line-height: 19.6px; color: var(--muted); }
+.hint.error { color: var(--stop); }
+
+.classes { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.class {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto; grid-template-rows: auto auto;
+  grid-template-areas: "photo name add remove" "photo count add remove"; gap: 2px 12px; align-items: center;
+  padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 4px; background: #ffffff;
+}
+.class img { grid-area: photo; }
+.class .name { grid-area: name; align-self: end; }
+.class .n { grid-area: count; align-self: start; }
+/* While Remove asks, the count is on the button: the name stands alone, in the middle. */
+.class:has(.n[hidden]) .name { grid-row: 1 / -1; align-self: center; }
+.class button:first-of-type { grid-area: add; }
+.class button:last-of-type { grid-area: remove; }
+.class.open { border-color: var(--primary); }
+.class.active { border-color: var(--stop); }
+.class img { width: 72px; height: 54px; object-fit: cover; border-radius: 2px; background: var(--dark); display: block; cursor: pointer; }
+.class .name { font-size: 18px; line-height: 23.4px; font-weight: 500; letter-spacing: -0.18px; overflow-wrap: anywhere; cursor: pointer; }
+.class .n {
+  font-family: var(--mono); font-weight: 500; font-size: 13px; letter-spacing: 0.65px; text-transform: uppercase;
+  font-variant-numeric: tabular-nums; color: var(--label); white-space: nowrap;
+}
+.class .n.enough { color: var(--ok); }
+.class button, .photos-head button { height: 30px; padding: 0 10px; font-size: 12px; letter-spacing: 0.6px; }
+.class button.sure { background: var(--stop); border-color: var(--stop); color: #ffffff; }
+.none { padding: 18px; border: 1px dashed var(--line-strong); border-radius: 4px; font-size: 14px; color: var(--muted); }
+#photos-box { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.photos-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.photos {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px;
+  margin-top: 12px; max-height: 300px; overflow-y: auto;
+}
+.photos figure { position: relative; margin: 0; }
+.photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 2px; background: var(--dark); display: block; }
+.photos button {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 12px; background: rgba(41, 37, 36, 0.85); color: #ffffff;
+  font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1; letter-spacing: 0;
+}
+.photos button:hover { background: var(--ink); }
+.ready { margin-top: 16px; padding: 12px 14px; border-radius: 4px; background: var(--tint); font-size: 14px; line-height: 19.6px; color: var(--body); }
+.ready.yes { background: #ffffff; box-shadow: inset 0 0 0 1px var(--ok); color: var(--ink); }
+
+@media (max-width: 900px) {
+  .top { padding: 16px 16px 0; }
+  .brand { gap: 14px; }
+  .brand img { height: 30px; }
+  .brand h1 { font-size: 20px; }
+  main { padding: 16px; gap: 16px; }
+  .recorder, .live .card { grid-template-columns: minmax(0, 1fr); }
+  .live .card { gap: 24px; padding: 20px; }
+  .card, .recorder .shot-card { padding: 20px; }
+  footer { padding: 0 16px 16px; }
+  .camera .count { font-size: 80px; }
+  .figure { padding: 0 12px; }
+}

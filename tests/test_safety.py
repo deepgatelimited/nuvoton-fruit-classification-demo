@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import gen_model_lib  # noqa: E402
 import link  # noqa: E402
 from pack_dataset import clean_class_name, highest_photo_number  # noqa: E402
+from view import asset_file  # noqa: E402
 
 
 def firmware(stack=0x20100000, reset=0x00100401, size=4096):
@@ -103,6 +104,17 @@ class PortLock(unittest.TestCase):
             finally:
                 link.LOCK_FILE = original
             self.assertEqual(victim.read_text(), "important")
+
+
+class PageAssets(unittest.TestCase):
+    def test_the_pages_get_their_style_sheet_logo_and_fonts(self):
+        for name in ("style.css", "logo.svg", "InterVariable.woff2", "JetBrainsMono-Medium.woff2"):
+            self.assertEqual(asset_file(name), ROOT / "demo" / "assets" / name, name)
+
+    def test_nothing_outside_the_assets_folder_is_served(self):
+        for name in ("../view.html", "../../LICENSE", "/etc/passwd", "a/style.css", "..", "", "style.css/",
+                     "Inter-OFL.txt", ".style.css", "style.css\x00", "%2e%2e/view.html"):
+            self.assertIsNone(asset_file(name), name)
 
 
 if __name__ == "__main__":

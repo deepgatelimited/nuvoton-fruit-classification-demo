@@ -39,14 +39,24 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "demo" / "view.html"
 RECORDER = ROOT / "demo" / "record.html"
 LABELS = ROOT / "demo" / "labels.json"
+ASSETS = ROOT / "demo" / "assets"
 DATASET = ROOT / "dataset"
 TRASH = ROOT / "build" / "trash"
 
 PHOTO_NAME = re.compile(r"[A-Za-z0-9_-]{1,48}\.(png|jpg|jpeg)")
+ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}\.(css|svg|woff2)")
+ASSET_KINDS = {"css": "text/css; charset=utf-8", "svg": "image/svg+xml", "woff2": "font/woff2"}
 PHOTO_INTERVAL = 0.25       # seconds between two photos the board is asked for while recording
 MAX_PHOTOS = 1000           # per press of Record; also where a recording that runs until Stop ends
 RGB888 = 3                  # bytes per pixel of a training photo; the live preview has 2
 MAX_BODY = 4096             # bytes of a request body; the page sends a few dozen
+
+
+def asset_file(name: str) -> Path | None:
+    """The style sheet, the logo or a font of the pages: a file directly in demo/assets/, or None."""
+    if not ASSET_NAME.fullmatch(name) or not (ASSETS / name).is_file():
+        return None
+    return ASSETS / name
 
 
 def photos_in(folder: Path) -> list[Path]:
@@ -240,6 +250,12 @@ def make_handler(state: State, http_port: int):
                 self.reply(200, "text/html; charset=utf-8", RECORDER.read_bytes())
             elif path == "/labels.json":
                 self.reply(200, "application/json", LABELS.read_bytes())
+            elif path.startswith("/assets/"):
+                asset = asset_file(path[len("/assets/"):])
+                if asset:
+                    self.reply(200, ASSET_KINDS[asset.suffix[1:]], asset.read_bytes())
+                else:
+                    self.reply(404, "text/plain", b"not found")
             elif path == "/api/dataset":
                 self.reply_json(200, dataset_summary())
             elif path.startswith("/api/photos/"):
