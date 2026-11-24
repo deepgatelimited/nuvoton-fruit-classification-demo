@@ -44,7 +44,7 @@ TRASH = ROOT / "build" / "trash"
 
 PHOTO_NAME = re.compile(r"[A-Za-z0-9_-]{1,48}\.(png|jpg|jpeg)")
 PHOTO_INTERVAL = 0.25       # seconds between two photos the board is asked for while recording
-MAX_PHOTOS = 200            # per press of Record
+MAX_PHOTOS = 1000           # per press of Record; also where a recording that runs until Stop ends
 RGB888 = 3                  # bytes per pixel of a training photo; the live preview has 2
 MAX_BODY = 4096             # bytes of a request body; the page sends a few dozen
 
@@ -108,8 +108,10 @@ class State:
         return out
 
 
-    def start_recording(self, label: str, count: int, only_still: bool = True) -> str | None:
+    def start_recording(self, label: str, count: int | None, only_still: bool = True) -> str | None:
         """Start saving training photos to dataset/<label>/. Returns the reason when it cannot.
+
+        It adds to the photos the class already has. Without a count it runs until it is stopped.
 
         With only_still, photos taken while something moves are left out: no hand in the dataset.
         """
@@ -158,7 +160,7 @@ class State:
             r["number"] += 1
             image.save(r["folder"] / f"{r['label']}_{r['number']:04d}.png")
             r["taken"] += 1
-            done = r["taken"] >= r["total"]
+            done = r["taken"] >= (r["total"] or MAX_PHOTOS)
         if done:
             self.stop_recording("done")
 
@@ -210,9 +212,10 @@ def read_board(state: State, port: str | None, fps: float):
             pass
         except Exception as err:    # a damaged packet must not end the reader: connect again
             print(f"board reader: {err!r}", file=sys.stderr, flush=True)
+        # A recording in progress waits here: it goes on when the board is back, for example after
+        # another ./board command has used the port. The page shows the board as offline meanwhile.
         with state.lock:
             state.online = False
-        state.stop_recording("the board went offline")
         time.sleep(0.3)
 
 
@@ -274,10 +277,10 @@ def make_handler(state: State, http_port: int):
                     count = int(body.get("count", 40))
                 except (TypeError, ValueError):
                     count = 0
-                if not 1 <= count <= MAX_PHOTOS:
-                    self.reply_json(400, {"error": f"Take 1 to {MAX_PHOTOS} photos at a time."})
+                if not 0 <= count <= MAX_PHOTOS:
+                    self.reply_json(400, {"error": f"Take up to {MAX_PHOTOS} photos at a time, or 0 to record until Stop."})
                     return
-                problem = state.start_recording(label, count, only_still=body.get("only_still") is not False)
+                problem = state.start_recording(label, count or None, only_still=body.get("only_still") is not False)
                 self.reply_json(409 if problem else 200, {"error": problem} if problem else {"label": label})
             elif self.path == "/api/remove":
                 self.remove(label)

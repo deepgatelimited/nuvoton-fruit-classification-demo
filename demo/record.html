@@ -119,7 +119,7 @@
 
   .classes { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
   .class {
-    display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto; gap: 14px; align-items: center;
+    display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto auto; gap: 10px 12px; align-items: center;
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 10px 10px;
   }
   .class.active { border-color: var(--off); }
@@ -184,8 +184,10 @@
         <input id="label" placeholder="Class name, for example apple" autocomplete="off" maxlength="32" aria-label="Class name">
         <select id="amount" aria-label="Number of photos">
           <option value="20">20</option>
-          <option value="40" selected>40</option>
-          <option value="80">80</option>
+          <option value="40">40</option>
+          <option value="80" selected>80</option>
+          <option value="160">160</option>
+          <option value="0">Until I stop</option>
         </select>
         <button class="primary" id="go" type="submit">Record</button>
       </form>
@@ -240,9 +242,26 @@
   let armed = null;           // the class whose Remove was pressed once; a second press removes it
   let armedTimer = null;
 
+  // The class the typed name already belongs to, if any: recording then adds to it.
+  function existingClass() {
+    const name = cleanName($("label").value);
+    return lastData ? lastData.classes.find((c) => c.name === name) : null;
+  }
+
   function hint(text, isError) {
-    $("hint").textContent = text || hints().idle;
+    const more = existingClass();
+    const adds = more ? "This adds to " + more.name + ", which has " + more.count + (more.count === 1 ? " photo. " : " photos. ") : "";
+    $("hint").textContent = text || adds + hints().idle;
     $("hint").classList.toggle("error", !!isError);
+  }
+
+  // Put a class back into the form, so that Record adds photos to it.
+  function extend(name) {
+    if ($("label").disabled) return;
+    $("label").value = name;
+    hint("");
+    $("label").scrollIntoView({ block: "nearest" });
+    $("go").focus();
   }
 
   async function post(path, body) {
@@ -419,7 +438,7 @@
       name.className = "name";
       name.textContent = c.name;
       name.title = "Add more photos to " + c.name;
-      name.addEventListener("click", () => { if (!$("label").disabled) { $("label").value = c.name; $("label").focus(); } });
+      name.addEventListener("click", () => extend(c.name));
       const n = document.createElement("div");
       n.className = "n" + (c.count >= data.min_per_class ? " enough" : "");
       n.textContent = c.count + (c.count === 1 ? " photo" : " photos");
@@ -430,7 +449,13 @@
       del.className = sure ? "sure" : "";
       n.hidden = sure;
       del.addEventListener("click", () => remove(c.name));
-      row.append(img, name, n, del);
+      const add = document.createElement("button");
+      add.type = "button";
+      add.textContent = "Add";
+      add.title = "Add more photos to " + c.name;
+      add.hidden = sure;
+      add.addEventListener("click", () => extend(c.name));
+      row.append(img, name, n, add, del);
       box.append(row);
     }
 
@@ -473,16 +498,21 @@
         shot.classList.add("go");
       }
       $("rec-label").textContent = recording.label;
-      $("rec-count").textContent = recording.taken + " / " + recording.total;
-      $("rec-bar").style.width = (100 * recording.taken / recording.total) + "%";
+      // Without a total the recording runs until Stop.
+      $("rec-count").textContent = recording.total
+        ? recording.taken + " / " + recording.total
+        : recording.taken + (recording.taken === 1 ? " photo" : " photos") + ", until you press Stop";
+      $("rec-bar").style.width = recording.total ? (100 * recording.taken / recording.total) + "%" : "100%";
     }
     if (before && !recording && s.last_record) {
       const r = s.last_record;
-      hint(r.ended === "done"
-        ? "Saved " + r.taken + " photos of " + r.label + ". Record the next class."
+      const saved = "Saved " + r.taken + (r.taken === 1 ? " photo" : " photos") + " of " + r.label + ".";
+      const finished = r.ended === "done" || (r.ended === "stopped" && !r.total);     // Stop ends an open recording
+      if (finished) { $("label").value = ""; }
+      hint(finished
+        ? saved + " Record the next class, or press Add on a class for more."
         : "Stopped after " + r.taken + " of " + r.total + " photos of " + r.label + (r.ended === "stopped" ? "." : ": " + r.ended + "."),
-        r.ended !== "done" && r.ended !== "stopped");
-      if (r.ended === "done") { $("label").value = ""; }
+        !finished && r.ended !== "stopped");
       refresh();
     }
     if (!!before !== !!recording) buttons();

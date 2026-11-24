@@ -90,6 +90,7 @@ From an empty dataset to a model running on the board. Each step ends on a check
    - The recorder keeps a photo only while nothing moves, so the hand that moves the object stays out of the photos. Tell the user the rhythm: place the object, hand out of the picture, wait for the flash, move the object to a new place.
    - A scene that stays the same, such as the empty one, gets one photo a second.
    - A hand that rests in the picture is kept. A click on a class's picture shows its photos, and the cross takes one out.
+   - A class can grow at any time: Add on its row, then Record. The count can be a number or "Until I stop".
    - From the terminal instead: ask the user to arrange the scene and step back, then `./board capture <class> --count 40`, once per class. It keeps every photo.
 
    Done when `./board pack` lists every class with 40 photos or more and writes `build/dataset.zip`.
