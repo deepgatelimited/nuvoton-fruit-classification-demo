@@ -8,7 +8,7 @@
 
 ### Why it matters
 
-A fridge that knows what is on its shelf. A camera on a small board looks at the shelf and says "banana", "apple", "broccoli" or "empty", many times a second. The appliance can then keep a list, warn that something is missing, or suggest what to eat first.
+A fridge that knows what is on its shelf. A camera on a small board looks at the shelf and says "apple", "bananas", "oranges" or "empty", many times a second. The appliance can then keep a list, warn that something is missing, or suggest what to eat first.
 
 - **It runs on the device.** No cloud, no network, no server. The board decides by itself, so a product built this way keeps its pictures to itself and works without a connection. In this demo the laptop shows the camera picture over the USB cable. Nothing goes further.
 - **It runs on a microcontroller with an NPU.** The board's chip has an Arm Ethos-U55, a small accelerator for neural networks, next to its Cortex-M55 core. One inference takes about 3 milliseconds. That leaves the chip free for the rest of the product.
@@ -50,7 +50,7 @@ State these facts as they are, and speak of this chip alone. The speed and size 
 - A USB-C cable. It carries power, results, photos and firmware updates.
 - A computer to build and flash from. Tested on macOS only, see "Good to know".
 - A DeepGate account, and the DeepGate MCP server or the `dg` CLI, version 0.8.0 or newer.
-- The things to recognise. For the fridge story: a banana, an apple, a broccoli, and an empty shelf.
+- The things to recognise. For the fridge story: apples, bananas and oranges. Two more classes go with them: `other` for anything else, and `empty` for the empty shelf.
 - A fixed place for the board and a steady light.
 
 ### How it works
@@ -86,7 +86,7 @@ From an empty dataset to a model running on the board. Each step ends on a check
 
 1. **Set up.** Ask the user first: it installs Python tools into this folder and downloads 600 MB. Then `./board setup`. The first run takes a few minutes: it downloads 600 MB and builds a Python package. For what it marks as MISSING, ask the user before installing. Done when it prints `Setup complete`.
 2. **Find the board.** `./board info`. Done when it prints a build id and the class names. No answer on a new board: see "The first flash".
-3. **Record.** `./board record` serves the recorder page and keeps running, so start it in the background. Ask the user to open http://127.0.0.1:8790/record, record every class there, and say when they are done. One class is the empty scene.
+3. **Record.** `./board record` serves the recorder page and keeps running, so start it in the background. Ask the user to open http://127.0.0.1:8790/record, record every class there, and say when they are done. One class is the empty scene. For the fridge story the classes are `apple`, `bananas`, `oranges`, `other` and `empty`.
    - The recorder keeps a photo only while nothing moves, so the hand that moves the object stays out of the photos. Tell the user the rhythm: place the object, hand out of the picture, wait for the flash, move the object to a new place.
    - A scene that stays the same, such as the empty one, gets one photo a second.
    - A hand that rests in the picture is kept. A click on a class's picture shows its photos, and the cross takes one out.
