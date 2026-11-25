@@ -38,9 +38,37 @@ UPDATE_MAX_BYTES = 640 * 1024       # the firmware's limit for an update over US
 
 def claim_port():
     """Write this process into the lock file. Never through a link another user may have planted."""
-    fd = os.open(LOCK_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    no_follow = getattr(os, "O_NOFOLLOW", 0)        # Windows has no such flag: look before opening there
+    if not no_follow and LOCK_FILE.is_symlink():
+        raise OSError(f"{LOCK_FILE} is a link, not a file. Remove it and try again.")
+    fd = os.open(LOCK_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | no_follow, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(f"{os.getpid()}\n")
+
+
+def process_alive(pid: int) -> bool:
+    """True while a process with this id exists.
+
+    On Windows os.kill would end that process, whatever the signal, so the system is asked instead.
+    The Windows branch is written from the documentation and not tested on a Windows machine.
+    """
+    if os.name == "nt":
+        import ctypes
+        query_limited, still_active = 0x1000, 259
+        kernel = ctypes.windll.kernel32
+        handle = kernel.OpenProcess(query_limited, False, pid)
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == still_active
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)     # signal 0 only checks that the process exists
+        return True
+    except OSError:
+        return False
 
 
 def firmware_problem(image: bytes) -> str | None:
@@ -61,9 +89,7 @@ def firmware_problem(image: bytes) -> str | None:
 def port_is_claimed() -> bool:
     """True while a tool holds the port. A claim left behind by a killed tool does not count."""
     try:
-        pid = int(LOCK_FILE.read_text().strip())
-        os.kill(pid, 0)     # signal 0 only checks that the process exists
-        return True
+        return process_alive(int(LOCK_FILE.read_text().strip()))
     except (OSError, ValueError):
         return False
 

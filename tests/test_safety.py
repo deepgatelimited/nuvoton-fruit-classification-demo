@@ -2,6 +2,8 @@
 
 Run:  .venv/bin/python -m unittest discover -s tests
 """
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -104,6 +106,43 @@ class PortLock(unittest.TestCase):
             finally:
                 link.LOCK_FILE = original
             self.assertEqual(victim.read_text(), "important")
+
+    def test_a_system_without_the_no_follow_flag_still_refuses_a_planted_link(self):
+        flag = os.O_NOFOLLOW
+        with tempfile.TemporaryDirectory() as tmp:
+            victim = Path(tmp) / "victim.txt"
+            victim.write_text("important")
+            planted, plain = Path(tmp) / "planted", Path(tmp) / "plain"
+            planted.symlink_to(victim)
+            original = link.LOCK_FILE
+            del os.O_NOFOLLOW       # as on Windows
+            try:
+                link.LOCK_FILE = planted
+                with self.assertRaises(OSError):
+                    link.claim_port()
+                link.LOCK_FILE = plain
+                link.claim_port()
+                self.assertEqual(plain.read_text().strip(), str(os.getpid()))
+            finally:
+                os.O_NOFOLLOW = flag
+                link.LOCK_FILE = original
+            self.assertEqual(victim.read_text(), "important")
+
+    def test_a_claim_counts_only_while_its_process_lives(self):
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+        with tempfile.TemporaryDirectory() as tmp:
+            original, link.LOCK_FILE = link.LOCK_FILE, Path(tmp) / "lock"
+            try:
+                self.assertFalse(link.port_is_claimed(), "no lock file, no claim")
+                link.claim_port()
+                self.assertTrue(link.port_is_claimed(), "this process holds the claim")
+                link.LOCK_FILE.write_text(f"{gone.pid}\n")
+                self.assertFalse(link.port_is_claimed(), "a claim left by an ended tool does not count")
+                link.LOCK_FILE.write_text("not a number\n")
+                self.assertFalse(link.port_is_claimed())
+            finally:
+                link.LOCK_FILE = original
 
 
 class PageAssets(unittest.TestCase):
