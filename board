@@ -19,6 +19,7 @@ Usage: ./board <command>
   capture CLASS [--count N] the same from the terminal: photos from the board camera to dataset/CLASS/
   pack                      check dataset/ and zip it for DeepGate: build/dataset.zip
   deploy MODEL.tflite       compile for the NPU, build, flash over USB, check the result
+                            (add --cpu-only to leave the NPU out and measure what it gains)
   deploy-lib MODEL.tflite   the same, with the model as a library: libmodel.a and model.h
   deploy-lib FOLDER         build, flash and check a model library that already exists
 
@@ -57,7 +58,7 @@ case "$cmd" in
     exec "$ROOT/tools/build.sh" "$@" ;;
   deploy)
     need_setup
-    [ $# -ge 1 ] || { echo "Usage: ./board deploy MODEL.tflite [--labels a,b,c]"; exit 2; }
+    [ $# -ge 1 ] || { echo "Usage: ./board deploy MODEL.tflite [--labels a,b,c] [--cpu-only]"; exit 2; }
     "$PY" "$ROOT/tools/gen_model.py" "$@"
     "$ROOT/tools/build.sh" -DMODEL_PACKAGE=
     "$PY" "$ROOT/tools/link.py" flash

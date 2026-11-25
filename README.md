@@ -40,7 +40,7 @@ demo/              the live result page and the photo recorder
 handover/          the model library generator for the platform team
 ```
 
-Measured with DeepGate's `mobilenet-v1` (160 x 120 RGB, int8): the whole model runs on the NPU, about 3 ms per inference, 19 results per second.
+Measured with DeepGate's `mobilenet-v1` (160 x 120 RGB, int8): the whole model runs on the NPU, about 3 ms per inference, 19 results per second. On the Cortex-M55 alone the same model takes 121 ms (`./board deploy MODEL.tflite --cpu-only`).
 
 ## Licence
 

@@ -10,6 +10,7 @@ Steps:
 Usage (./board deploy runs this, then builds and flashes):
   tools/gen_model.py model.tflite
   tools/gen_model.py model.tflite --labels empty,pizza,croissant
+  tools/gen_model.py model.tflite --cpu-only     leave the NPU out, to measure what it gains
 
 A model downloaded from DeepGate comes with <name>.model_spec.json next to it.
 The class names are read from there, so --labels is only needed without it.
@@ -18,9 +19,12 @@ import argparse
 import csv
 import json
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
+
+import numpy as np
 
 from ethosu.vela.tflite.BuiltinOperator import BuiltinOperator
 from ethosu.vela.tflite.Model import Model
@@ -33,6 +37,9 @@ SYSTEM_CONFIG = "Ethos_U55_High_End_Embedded"
 # Largest channels-first input the firmware has a scratch buffer for (see PHOTO_W, PHOTO_H in main.cpp).
 MAX_PLANAR_PIXELS = 160 * 120
 MAX_LABEL = 48              # characters of a class name: it is printed to the user and to agents
+# Tensor arena of a model that runs on the CPU alone. Vela is skipped then, so there is no report to
+# size it from. This is what fits in the chip's RAM beside the photo and the firmware update buffers.
+CPU_ONLY_ARENA = 320 * 1024
 
 # TensorFlow Lite Micro registration call for each operator we may meet.
 # Anything Vela maps to the NPU shows up as the single custom "ethos-u" operator.
@@ -120,6 +127,65 @@ def read_model(path: Path, need_calls: bool = True):
     }
 
 
+def vector_of(table, slot: int) -> tuple[int, int]:
+    """Where a vector of a flatbuffer table starts in the file, and how many items it has."""
+    offset = table.Offset(slot)
+    return table.Vector(offset), table.VectorLen(offset)
+
+
+def dense_layers_with_one_scale(data: bytes) -> tuple[bytes, int]:
+    """Give each dense layer one weight scale instead of one per output. For --cpu-only.
+
+    DeepGate stores the last layer with a scale per output. The NPU runs that. The CPU kernels of this
+    board's TensorFlow Lite Micro refuse it. The new scale is the largest of the old ones, so no weight
+    clips; weights and biases are rounded to it. Nothing changes size, so the file is patched in place.
+    Returns the model and the number of layers changed.
+    """
+    buf = bytearray(data)
+    model = Model.GetRootAsModel(buf, 0)
+    graph = model.Subgraphs(0)
+    SCALE, ZERO_POINT, BUFFER_DATA = 8, 10, 4       # vtable slots in QuantizationParameters and Buffer
+
+    def set_one_scale(quantization, scale: float):
+        for slot, fmt, value in ((SCALE, "<f", scale), (ZERO_POINT, "<q", 0)):
+            start, _ = vector_of(quantization._tab, slot)
+            struct.pack_into("<I", buf, start - 4, 1)
+            struct.pack_into(fmt, buf, start, value)
+
+    changed = 0
+    for i in range(graph.OperatorsLength()):
+        op = graph.Operators(i)
+        code = model.OperatorCodes(op.OpcodeIndex())
+        if BUILTIN_NAMES.get(max(code.BuiltinCode(), code.DeprecatedBuiltinCode())) != "FULLY_CONNECTED":
+            continue
+        weights = graph.Tensors(op.Inputs(1))
+        w_quant = weights.Quantization()
+        outputs = w_quant.ScaleLength()
+        if outputs <= 1:
+            continue
+        if any(w_quant.ZeroPoint(c) for c in range(w_quant.ZeroPointLength())):
+            sys.exit("A dense layer has weights with a zero point. --cpu-only cannot adapt it.")
+        scales = np.array([w_quant.Scale(c) for c in range(outputs)], dtype=np.float64)
+        widest = int(scales.argmax())
+
+        start, count = vector_of(model.Buffers(weights.Buffer())._tab, BUFFER_DATA)
+        old = np.frombuffer(bytes(buf[start:start + count]), dtype=np.int8).reshape(outputs, -1)
+        new = np.clip(np.rint(old * (scales / scales[widest])[:, None]), -127, 127).astype(np.int8)
+        buf[start:start + count] = new.tobytes()
+
+        if op.InputsLength() > 2 and op.Inputs(2) >= 0:
+            bias = graph.Tensors(op.Inputs(2))
+            b_quant = bias.Quantization()
+            b_scales = np.array([b_quant.Scale(c) for c in range(b_quant.ScaleLength())], dtype=np.float64)
+            start, count = vector_of(model.Buffers(bias.Buffer())._tab, BUFFER_DATA)
+            old = np.frombuffer(bytes(buf[start:start + count]), dtype=np.int32)
+            buf[start:start + count] = np.rint(old * (b_scales / b_scales[widest])).astype(np.int32).tobytes()
+            set_one_scale(b_quant, float(b_scales[widest]))
+        set_one_scale(w_quant, float(scales[widest]))
+        changed += 1
+    return bytes(buf), changed
+
+
 def arena_bytes(summary: Path) -> int:
     with summary.open() as f:
         row = next(csv.DictReader(f))
@@ -135,14 +201,14 @@ def c_array(data: bytes) -> str:
     return "\n".join(lines)
 
 
-def write_files(info, labels, arena, source_name, logits):
+def write_files(info, labels, arena, source_name, logits, arena_rule):
     GENERATED_DIR.mkdir(parents=True, exist_ok=True)
     banner = f"/* Generated by tools/gen_model.py from {source_name}. Do not edit. */\n"
 
     (GENERATED_DIR / "demo_model.hpp").write_text(
         banner
         + "#ifndef GENERATED_DEMO_MODEL_HPP\n#define GENERATED_DEMO_MODEL_HPP\n\n"
-        + "/* Tensor arena size: what Vela reports for this model, plus 20 percent. */\n"
+        + f"/* Tensor arena size: {arena_rule}. */\n"
         + f"#define ACTIVATION_BUF_SZ ({arena})\n\n"
         + "/* 1: the model outputs raw scores and the firmware applies softmax. */\n"
         + f"#define MODEL_OUTPUT_IS_LOGITS {1 if logits else 0}\n\n"
@@ -218,6 +284,9 @@ def main():
     ap.add_argument("tflite", type=Path, help="quantized int8 .tflite model")
     ap.add_argument("--labels", help="comma separated class names, in model output order "
                                      "(default: read from <model>.model_spec.json)")
+    ap.add_argument("--cpu-only", action="store_true",
+                    help="skip Vela: every operator runs on the Cortex-M55, with Arm's CMSIS-NN kernels. "
+                         "For measuring what the NPU gains; ./board watch then shows the time on the CPU alone")
     args = ap.parse_args()
 
     tflite = args.tflite.resolve()
@@ -228,27 +297,43 @@ def main():
     # A model that does not end in softmax outputs raw scores. The firmware then applies softmax.
     logits = read_model(tflite, need_calls=False)["names"][-1] != "SOFTMAX"
 
-    work = ROOT / "build" / "vela"
-    shutil.rmtree(work, ignore_errors=True)
-    work.mkdir(parents=True)
-
-    compiled, summary = run_vela(tflite, work)
-    info = read_model(compiled)
+    dense_adapted = 0
+    if args.cpu_only:
+        work = ROOT / "build" / "cpu_only"
+        work.mkdir(parents=True, exist_ok=True)
+        adapted, dense_adapted = dense_layers_with_one_scale(tflite.read_bytes())
+        (work / tflite.name).write_bytes(adapted)
+        info = read_model(work / tflite.name)
+    else:
+        work = ROOT / "build" / "vela"
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        compiled, summary = run_vela(tflite, work)
+        info = read_model(compiled)
     check_input(info["input_shape"])
     classes = info["output_shape"][-1]
     if classes != len(labels):
         sys.exit(f"The model has {classes} outputs but {len(labels)} class names were given.")
 
-    arena = arena_bytes(summary)
-    write_files(info, labels, arena, tflite.name, logits)
+    if args.cpu_only:
+        arena, arena_rule = CPU_ONLY_ARENA, "fixed for a model on the CPU alone, see CPU_ONLY_ARENA in tools/gen_model.py"
+    else:
+        arena, arena_rule = arena_bytes(summary), "what Vela reports for this model, plus 20 percent"
+    write_files(info, labels, arena, tflite.name, logits, arena_rule)
 
     total = info["cpu_ops"] + info["npu_ops"]
     print(f"model      {tflite.name}")
     print(f"input      {info['input_shape']}")
     print(f"classes    {', '.join(labels)}{' (raw scores, softmax in firmware)' if logits else ''}")
     print(f"size       {len(info['bytes']) / 1024:.0f} KB flash, {arena / 1024:.0f} KB tensor arena")
-    print(f"operators  {total} after Vela: {info['npu_ops']} NPU block(s), {info['cpu_ops']} on the CPU")
-    if info["cpu_ops"]:
+    if args.cpu_only:
+        print(f"operators  {total}, all on the CPU. The NPU is left out (--cpu-only)")
+        if dense_adapted:
+            print(f"adapted    {dense_adapted} dense layer(s): one weight scale instead of one per output, "
+                  "because the CPU kernel needs it")
+    else:
+        print(f"operators  {total} after Vela: {info['npu_ops']} NPU block(s), {info['cpu_ops']} on the CPU")
+    if info["cpu_ops"] and not args.cpu_only:
         cpu = [n for n in info["names"] if n != "ethos-u"]
         print(f"on the CPU {', '.join(cpu)}")
 

@@ -22,7 +22,7 @@ The NuMaker-GestureAI-M55M1 is a small board from Nuvoton around one chip, the M
 
 - **It is a microcontroller.** 64 pins, 10 x 10 mm. Flash and RAM are inside: 2 MB and up to 1.5 MB.
 - **It has two processors.** An Arm Cortex-M55 core, up to 220 MHz, with Arm's Helium vector extension. Next to it an Arm Ethos-U55 neural processor with 256 MACs, the largest of the four sizes Arm offers for the Ethos-U55.
-- **What that gives this demo.** The whole model runs on the neural processor. One picture takes 3.3 ms, and the board gives 19 results a second. The model takes 232 KB of flash and 181 KB of RAM, about an eighth of each. The rest of the chip stays free for the product.
+- **What that gives this demo.** The whole model runs on the neural processor. One picture takes 3.3 ms, and the board gives 19 results a second. The same model on the Cortex-M55 alone takes 121 ms: the neural processor is 37 times faster. To see it yourself: `./board deploy MODEL.tflite --cpu-only`, then `./board watch`. The model takes 232 KB of flash and 181 KB of RAM, about an eighth of each. The rest of the chip stays free for the product.
 - **It has a camera input.** Up to 640 x 480 pixels. It can watch for motion while the chip is in power-down, and wake it.
 - **It has microphone inputs.** Four digital channels, with voice detection that can wake the chip. This board carries one microphone.
 - **It sleeps on very little.** 0.74 µA in deep power-down with the clock still running.

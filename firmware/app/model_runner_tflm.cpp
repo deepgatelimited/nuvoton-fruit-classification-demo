@@ -2,6 +2,8 @@
  * Runs the model inside TensorFlow Lite Micro, from the files tools/gen_model.py writes.
  * The only way to run a model that keeps operators on the CPU.
  */
+#include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -11,10 +13,43 @@
 #include "Classifier.hpp"
 #include "ClassificationResult.hpp"
 
+#include "tensorflow/lite/micro/cortex_m_generic/debug_log_callback.h"
+
 #include "model_runner.h"
 
 /* Working memory of the model. The size comes from the generated demo_model.hpp. */
 static uint8_t s_tensorArena[ACTIVATION_BUF_SZ] ACTIVATION_BUF_ATTRIBUTE;
+
+/* What TensorFlow Lite Micro said while it loaded the model. When loading fails, the host gets
+ * this text, for example how much memory was missing. Line ends become spaces; the newest text wins. */
+static char s_loaderLog[160];
+
+static void KeepLoaderLog(const char *text)
+{
+    size_t have = strlen(s_loaderLog);
+    size_t more = strlen(text);
+
+    if (more >= sizeof(s_loaderLog))
+    {
+        text += more - (sizeof(s_loaderLog) - 1);
+        more = sizeof(s_loaderLog) - 1;
+    }
+
+    if (have + more >= sizeof(s_loaderLog))
+    {
+        size_t drop = have + more - (sizeof(s_loaderLog) - 1);
+
+        memmove(s_loaderLog, s_loaderLog + drop, have - drop + 1);
+        have -= drop;
+    }
+
+    for (size_t i = 0; i <= more; i++)
+    {
+        const char c = text[i];
+
+        s_loaderLog[have + i] = (c == '\r' || c == '\n') ? ' ' : c;
+    }
+}
 
 /* Built on first use, so nothing here runs before main(). */
 struct Runtime
@@ -36,9 +71,14 @@ const char *MODEL_Start(ModelInfo *info)
 {
     Runtime &rt = GetRuntime();
 
+    RegisterDebugLogCallback(KeepLoaderLog);
+
     if (!rt.model.Init(s_tensorArena, sizeof(s_tensorArena), GetModelData(), GetModelSize()))
     {
-        return "model failed to load";
+        static char reason[200];
+
+        snprintf(reason, sizeof(reason), "model failed to load: %s", s_loaderLog);
+        return reason;
     }
 
     const TfLiteTensor *input = rt.model.GetInputTensor(0);
