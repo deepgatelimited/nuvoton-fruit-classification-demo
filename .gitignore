@@ -14,6 +14,12 @@ dataset/
 *.jpeg
 *.heic
 
+# Video footage of the demo: large, and it shows people
+recordings/
+*.mov
+*.MOV
+*.mp4
+
 # Local setup of tools and agents: may hold paths, names or keys
 .mcp.json
 .claude/
