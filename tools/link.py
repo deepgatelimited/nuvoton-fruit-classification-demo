@@ -349,7 +349,7 @@ def cmd_flash(link, args):
     for attempt in range(1, 4):
         if not board_answers(link, 12):
             sys.exit("The board does not answer. Its firmware is too old or stuck.\n"
-                     "Use the manual way once: hold User, tap Reset, release User, then run ./board recover")
+                     "Use the manual way once: run ./board recover, then hold User, tap Reset, release User")
         problem = send_image(link, image, crc)
         if problem is None:
             break
@@ -366,7 +366,7 @@ def cmd_flash(link, args):
     # The board keeps its USB port for a few seconds while it rewrites its flash, then restarts.
     wait_for_port(30, present=False)
     if not wait_for_port(40):
-        sys.exit("The board did not come back. Recover with: hold User, tap Reset, release User, ./board recover")
+        sys.exit("The board did not come back. Recover with: ./board recover, then hold User, tap Reset, release User")
     info = None
     for _ in range(5):
         time.sleep(0.5)

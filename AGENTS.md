@@ -51,7 +51,7 @@ State these facts as they are, and speak of this chip alone. The speed and size 
 - A computer to build and flash from. Tested on macOS only, see "Good to know".
 - A DeepGate account, and the DeepGate MCP server or the `dg` CLI, version 0.8.0 or newer.
 - The things to recognise. For the fridge story: apples, bananas and oranges. Two more classes go with them: `other` for anything else, and `empty` for the empty shelf.
-- A fixed place for the board and a steady light.
+- A fixed place for the board and a steady light. `stand/` has the print files of a desk stand for the board, the one in the video.
 
 ### How it works
 
@@ -76,7 +76,7 @@ State these facts as they are, and speak of this chip alone. The speed and size 
 - The setup installs Python tools into this folder and downloads Nuvoton's board package, about 600 MB. It checks for the compiler, CMake and Ninja but does not install them. Ask before installing anything.
 - The photos stay on the user's machine, in a folder git ignores. They go to the user's own DeepGate account and nowhere else. Say so, and ask before the upload.
 - Tested on macOS only. It is not tested on Linux or on Windows. Tell the user so before any setup starts.
-- What is macOS-specific: `./board recover` and `tools/flash.sh`, the recovery path that writes the firmware through the board's USB bootloader. Everything else is Python, CMake and the Arm compiler.
+- What is macOS-specific: `./board recover` and `tools/flash.sh`, the recovery path that writes the firmware through the board's USB bootloader. Everything else is Python, CMake and the Arm compiler. "The first flash" says what to do on each system.
 - On Windows the entry script and a few small tools are shell scripts and do not run as they are. Workarounds, none tested: WSL2, or the agent ports those scripts to Python, which runs the same on every system. Agree it with the user first.
 - A new board runs Nuvoton's own firmware. The first flash of this demo goes through the bootloader, see "The first flash".
 
@@ -114,12 +114,36 @@ Baseline, measured in November 2026 with DeepGate's `mobilenet-v1` (160 x 120 RG
 
 ### The first flash
 
-A new board does not answer `./board info`, because it runs Nuvoton's firmware. Once, the demo goes on through the board's USB bootloader:
+A new board does not answer `./board info`, because it runs Nuvoton's firmware. Once, the demo goes on through the board's USB bootloader. The bootloader is Nuvoton's: after the buttons the board is a small USB drive, and what is written to that drive becomes the firmware.
 
 1. Build a firmware with the starter model that ships in this repo: `./board deploy-lib handover/model-library/example/person_detect.tflite --labels "no person,person"`. It builds, then stops at the flash step, because the board does not answer yet. `build/firmware.bin` is there.
-2. The user holds the User button, taps Reset, releases User. The board is now a USB drive.
-3. On macOS the user runs `./board recover` in their own terminal and types their password there. This step and every other `sudo` command belong to the user: hand them the command and wait. On Windows the drive mounts by itself and takes `build/firmware.bin` by drag and drop. That path is not tested.
-4. The user taps Reset. From now on `./board flash` and `./board deploy` update the board over USB with no buttons.
+2. Write it to the board in the way of the user's system, below. The buttons are the same everywhere: hold User, tap Reset, release User.
+3. The user taps Reset. From now on `./board flash` and `./board deploy` update the board over USB with no buttons.
+
+**macOS.** Tested on macOS 15.8.
+
+- The user runs `./board recover` in their own terminal and types their password there. This step and every other `sudo` command belong to the user: hand them the command and wait. The tool then waits two minutes for the board.
+- While the tool waits, the user does the buttons. The tool finds the drive and writes `build/firmware.bin` to it.
+- **The order matters: the tool first, then the buttons.** Left alone, macOS repairs and mounts the bootloader's drive, and 6 seconds after the drive appeared the board drops off USB. macOS then shows "Disk Not Ejected Properly". `./board recover` tells macOS not to mount this one drive while it runs. If the buttons came first, the tool says so and asks for them once more.
+
+**Windows.** Not tested by us. It is the system Nuvoton made this bootloader for.
+
+- The user does the buttons. Windows shows the board as a drive by itself.
+- Windows may say "There's a problem with this drive". Nuvoton's note calls that harmless: the user closes the warning without a scan and copies the file.
+- The user drags `build/firmware.bin` onto the drive, waits until the copy has ended, then taps Reset.
+- `./board recover` does not run on Windows. With WSL2 the drive shows in Windows, not inside WSL: the copy is done with Windows' own file manager.
+- Nuvoton's note is at the top of its bootloader sample, which the setup downloads: `third_party/M55M1BSP/SampleCode/ISP/ISP_MSC/main.c`.
+
+**Linux.** Not tested, and no tool for it. Say so before the first flash.
+
+- `./board recover` does not run on Linux.
+- What is known: the drive is a plain USB disk of vendor `0416`, 2 MB and 48 sectors in size. The firmware starts at sector 48, where a file copy onto the mounted drive puts it. `tools/flash_raw.py` holds the layout and the checks the macOS tool makes before it writes.
+- A drive that is gone a few seconds after it appeared points to the desktop mounting it, as on macOS.
+
+On every system:
+
+- **The buttons work with any firmware**, also with a broken one. The bootloader starts before the firmware does.
+- **No drive after the buttons is the real sign of a bad cable or port.** No light and no USB device before the buttons is not: a firmware that uses neither looks exactly like that, with the board powered and fine.
 
 ## Your own task
 
@@ -145,6 +169,7 @@ The demo is written for the NuMaker-GestureAI-M55M1. It can be ported to another
 | `demo/` | Live result page, photo recorder page, class titles | Yes |
 | `tests/` | Tests for the host tools: `.venv/bin/python -m unittest discover -s tests` | Yes |
 | `handover/model-library/` | README, self test and example model for the platform team. `./board handover` packs them into `build/handover/` | Yes |
+| `stand/` | Print files of the board's desk stand, and how to use it | Made elsewhere: replace, do not edit |
 | `third_party/`, `.venv/`, `build/`, `dataset/`, `deepgate-downloads/` | Downloads, build output, training photos, models | Local only, outside git |
 
 The link protocol between board and host is specified in `firmware/app/usb_link.h`. Change both sides together: the firmware, and `tools/link.py`.
@@ -161,7 +186,9 @@ The link protocol between board and host is specified in `firmware/app/usb_link.
 ## When something fails
 
 - **`The firmware stopped with an error: <reason>`.** The link is still alive, so no buttons are needed. For a model that fails to load: `./board deploy` with a good model. For a code fix: `./board build`, then `./board flash`.
-- **The board gives no answer at all**, and the port is not busy. Recovery needs the user: see "The first flash", steps 2 to 4.
+- **The board gives no answer at all**, and the port is not busy. Recovery needs the user: see "The first flash", steps 2 and 3.
+- **macOS shows "Disk Not Ejected Properly" after the buttons**, or the board appears on USB and is gone 6 seconds later. macOS mounted the bootloader's drive. Start `./board recover` first, then do the buttons: see "The first flash".
+- **Unsure whether the board showed up on USB at all?** On macOS the system log tells: `/usr/bin/log show --last 5m --predicate 'process == "kernel" AND sender == "IOUSBHostFamily" AND eventMessage CONTAINS "0x0416"'`. It prints a line each time the board came or went. `0x0416/0470` is the bootloader's drive, `0x0416/b002` is this demo's firmware. Read it before you blame the cable.
 - **The build fails.** The errors are printed. The full compiler output is in `build/build.log`.
 - **`The serial port is busy`.** Only one program can hold the board's serial port. A live view steps aside for every `./board` command on its own. Anything else must be closed first: find it with `lsof | grep usbmodem`, and ask the user before stopping a program you did not start.
 

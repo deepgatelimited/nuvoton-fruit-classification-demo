@@ -10,6 +10,7 @@ Take photos with the board's camera, fine-tune an image classifier on [DeepGate]
 - A Mac. The demo is tested on macOS only. [`AGENTS.md`](AGENTS.md) says what is macOS-specific.
 - The Arm GNU toolchain 13 or newer, CMake 3.20 or newer, Ninja, git, Python 3.10 or newer.
 - A DeepGate account, and the DeepGate MCP server or the `dg` CLI, 0.8.0 or newer.
+- Optional: the desk stand from the video. Its print files are in [`stand/`](stand/README.md).
 
 ## Steps
 
@@ -26,7 +27,7 @@ Fine-tune on DeepGate: upload `build/dataset.zip`, train `mobilenet-v1`, downloa
 ./board view         # live result page on http://127.0.0.1:8790
 ```
 
-A new board needs one first flash through its USB bootloader. [`AGENTS.md`](AGENTS.md) has the steps, and what to do when something fails.
+A new board needs one first flash through its USB bootloader. On a Mac: run `./board recover` first, then hold User, tap Reset, release User. [`AGENTS.md`](AGENTS.md) has the steps for each system, and what to do when something fails.
 
 `./board` without arguments lists every command.
 
@@ -38,6 +39,7 @@ firmware/vendor/   Nuvoton's board support, as they wrote it
 tools/             host tools behind ./board, and the Vela settings
 demo/              the live result page and the photo recorder
 handover/          the model library generator for the platform team
+stand/             print files of the desk stand for the board
 ```
 
 Measured with DeepGate's `mobilenet-v1` (160 x 120 RGB, int8): the whole model runs on the NPU, about 3 ms per inference, 19 results per second. On the Cortex-M55 alone the same model takes 121 ms (`./board deploy MODEL.tflite --cpu-only`).
