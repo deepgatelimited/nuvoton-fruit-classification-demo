@@ -13,6 +13,8 @@ dataset/
 *.jpg
 *.jpeg
 *.heic
+# The two pictures of the stand are drawings, not photos
+!stand/*.jpg
 
 # Video footage of the demo: large, and it shows people
 recordings/
