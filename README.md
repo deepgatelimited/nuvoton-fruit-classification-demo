@@ -10,6 +10,7 @@ Take photos with the board's camera, fine-tune an image classifier on [DeepGate]
 - A computer with macOS, Windows or Linux. See "What is tested" below.
 - The Arm GNU toolchain 13 or newer, CMake 3.20 or newer, Ninja, git, and Python 3.10 to 3.13. `./board setup` checks them and says how to get what is missing.
 - A DeepGate account, and the DeepGate MCP server or the `dg` CLI, 0.8.0 or newer.
+- For the way with an AI coding agent: `dg mcp install` connects the agent to DeepGate, and `dg mcp doctor` checks it. For Claude Code it looks for the `claude` command. The Claude desktop app alone does not provide it. On Windows, if `claude` is not found after its install, add `%USERPROFILE%\.local\bin` to your PATH and open a new terminal.
 - Optional: the desk stand from the video. Its print files are in [`stand/`](stand/README.md).
 
 ## Steps
@@ -46,6 +47,7 @@ As of December 2026.
 
 - **macOS:** the whole loop with the board.
 - **Windows and Linux:** setup, build and the host tests, by a check on GitHub on every change. Not yet with a board.
+- **AI coding agents:** Claude Code. Others that `dg` connects are not tested with this demo yet.
 - **Nuvoton's own tools:** the firmware builds with the Arm GNU toolchain 14.3, the version Nuvoton's VS Code samples pin. It is not built with Keil.
 
 [`AGENTS.md`](AGENTS.md) has the details, under "What is tested" and "With Nuvoton's own tools".
