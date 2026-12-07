@@ -25,6 +25,11 @@ GCC_MAJOR = 13                  # the oldest Arm GNU toolchain the firmware is b
 # source, which needs a C compiler for this computer. Best first.
 VELA_PYTHONS = [(3, 13), (3, 12), (3, 11), (3, 10)]
 
+# What really starts Vela. Importing the package alone is not enough: its compiled part is loaded
+# only by the compiler itself. A fresh Windows lacks the Microsoft library that part needs.
+VELA_STARTS = "import ethosu.vela.vela"
+VC_RUNTIME = "the Microsoft Visual C++ Redistributable (winget install Microsoft.VCRedist.2015+.x64)"
+
 ARM_DOWNLOAD = "https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads"
 HINTS = {
     "macos": {
@@ -111,6 +116,9 @@ def path_warnings(root, system):
     if not root.isascii():
         warnings.append("this folder's path has characters outside plain English letters. The Arm compiler "
                         f"may not find files there. A plain path is safer, for example {SHORT_FOLDER}")
+    if "onedrive" in root.lower():
+        warnings.append("this folder is inside OneDrive, which would sync the 600 MB download and every "
+                        f"build. A folder outside it is safer, for example {SHORT_FOLDER}")
     return warnings
 
 
@@ -212,8 +220,35 @@ def install_tools(root, python):
         return False
 
 
+def vela_error(python):
+    """Why Arm's Vela compiler does not start with this Python: the last line it prints.
+    None when it starts."""
+    try:
+        done = subprocess.run([python, "-c", VELA_STARTS], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                              universal_newlines=True, errors="replace", timeout=120)
+    except (OSError, subprocess.SubprocessError) as error:
+        return str(error) or "it could not be started"
+    if done.returncode == 0:
+        return None
+    lines = [line.strip() for line in (done.stderr or "").splitlines() if line.strip()]
+    return lines[-1] if lines else f"exit code {done.returncode}"
+
+
+def vela_hint(error, system):
+    """What to tell the user when Vela does not start.
+
+    Python's own words "DLL load failed" stay English on every Windows. What follows them is
+    Windows' message, in the user's language.
+    """
+    if system == "windows" and "DLL load failed" in error:
+        return ("Vela, Arm's model compiler, does not start: a Windows library is missing. Install "
+                f"{VC_RUNTIME}. Its installer asks for administrator rights. Then run ./board setup again.")
+    return (f"Vela, Arm's model compiler, does not start in .venv: {error}. "
+            "Delete .venv and run ./board setup again.")
+
+
 def python_tools(root, system):
-    """The Python tools in .venv: make it, check it, fill it.
+    """The Python tools in .venv: make it, check it, fill it, and see that Vela starts.
 
     Returns "ok", "missing" (the setup goes on and lists what else is missing) or "stop".
     """
@@ -228,18 +263,24 @@ def python_tools(root, system):
         say("MISSING", "Python 3.10 or newer in .venv. Delete .venv and run this again with a newer python3.")
         return "missing"
     if quiet([python, "-c", "import ethosu.vela, serial, PIL"]) == 0:
-        say("ok", "Python tools in .venv")           # a .venv that works is accepted, whatever its Python
-        return "ok"
-    if system == "windows" and not fits_vela(version):
-        say("MISSING", "Python 3.10 to 3.13 in .venv: it has Python {}.{}. Arm's Vela compiler "
-                       "(ethos-u-vela 5.2.0) comes ready-made for Windows up to Python 3.13. Delete .venv "
-                       "({}). Then run ./board setup again.".format(version[0], version[1], HINTS[system]["python"]))
-        return "stop"
-    say("...", "installing the Python tools. This takes about 3 minutes.")
-    if not install_tools(root, python):
-        say("MISSING", "Python tools in .venv: the install failed. The lines above say why.")
-        return "stop"
-    say("ok", "Python tools installed in .venv")
+        done = "Python tools in .venv"               # a .venv that works is accepted, whatever its Python
+    else:
+        if system == "windows" and not fits_vela(version):
+            say("MISSING", "Python 3.10 to 3.13 in .venv: it has Python {}.{}. Arm's Vela compiler "
+                           "(ethos-u-vela 5.2.0) comes ready-made for Windows up to Python 3.13. Delete .venv "
+                           "({}). Then run ./board setup again.".format(version[0], version[1],
+                                                                        HINTS[system]["python"]))
+            return "stop"
+        say("...", "installing the Python tools. This takes about 3 minutes.")
+        if not install_tools(root, python):
+            say("MISSING", "Python tools in .venv: the install failed. The lines above say why.")
+            return "stop"
+        done = "Python tools installed in .venv"
+    error = vela_error(python)
+    if error:
+        say("MISSING", vela_hint(error, system))
+        return "missing"
+    say("ok", done)
     return "ok"
 
 

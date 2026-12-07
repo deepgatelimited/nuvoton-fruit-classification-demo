@@ -82,16 +82,20 @@ State these facts as they are, and speak of this chip alone. The speed and size 
 As of December 2026. Tell the user the line for their system before any setup starts.
 
 - **macOS, with the board:** the whole loop, on macOS 15.8.
-- **Windows and Linux, without a board:** a check on GitHub runs on every change. It runs `./board setup`, both builds with the starter model, the hand-over package with its self test, and the host tests. On Windows it runs in Git Bash, PowerShell and cmd, with the Arm compiler 13.3 and 14.3.
-- **Windows, with the board:** not tested yet. The first flash and the USB link are written from Nuvoton's and Windows' documentation. On a first run, keep every message Windows and the tools show.
+- **Windows, with the board:** the whole loop, on a fresh Windows 11 in December 2026: setup, the first flash through the bootloader, the update over USB, record, fine-tune, deploy and the live page. Run in PowerShell 7, with Python 3.13 and the Arm compiler 14.2 that winget installs. No driver was needed. Same speed as on macOS.
+- **Windows and Linux, without a board:** a check on GitHub runs on every change. It runs `./board setup`, both builds with the starter model, the hand-over package with its self test, and the host tests. On Windows it runs in Git Bash, PowerShell and cmd, with the Arm compiler 13.3, 14.2 and 14.3.
 - **Linux, with the board:** not tested. There is no tool for the first flash.
+- **Git Bash and cmd with the board:** not tested. Only the build ran in them, in the check on GitHub.
 
 ### On Windows
 
+- **A fresh Windows has neither git nor Python.** The name `python` there only opens the Microsoft Store. `./board` says so and names the install.
 - **Python 3.10 to 3.13.** Arm's Vela compiler comes ready-made for these versions. The setup stops with a clear line when it finds only a newer one.
-- **A short, plain folder path**, such as `C:\m55m1-vision-demo`. The setup warns about a long path or one with special characters.
+- **The Microsoft Visual C++ Redistributable.** Vela needs it, and a fresh Windows does not have it. Without it Vela fails with `DLL load failed while importing regor`. The setup checks that Vela starts and names the install.
+- **A short, plain folder path outside OneDrive**, such as `C:\m55m1-vision-demo`. On Windows 11 the Documents folder is often inside OneDrive. The setup warns about a long path, special characters and OneDrive.
+- **After an install the open shell does not know the new tool.** A new terminal does. In PowerShell this line reads the PATH again: `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
 - **Three shells work.** PowerShell and Git Bash take `./board`. cmd takes `board`, and asks "Terminate batch job" after Ctrl-C: the answer is Y.
-- **No admin rights are needed**, also not for the first flash.
+- **The demo's own commands need no admin rights**, also not for the first flash. winget announces an administrator prompt for two installs: Git and the Visual C++ Redistributable.
 
 ## Run it
 
@@ -114,7 +118,7 @@ From an empty dataset to a model running on the board. Each step ends on a check
    - `wait_for_training_job` until the job has ended. Show the user the results.
    - `download_training_job`.
 
-   Done when a `.tflite` and its `.model_spec.json` are in `deepgate-downloads/`. Without the MCP server, the `dg` CLI does the same: `dg dataset upload`, `dg training submit`, `dg training get --watch`, `dg training download`.
+   Done when a `.tflite` and its `.model_spec.json` are in `deepgate-downloads/`. Without the MCP server, the `dg` CLI does the same: `dg dataset upload`, `dg training submit`, `dg training get --watch`, `dg training download`. That last one writes into the current folder, so make `deepgate-downloads/` and run it there.
 5. **Deploy.** `./board deploy deepgate-downloads/<name>.tflite`. It reads the class names from the specification beside the model. Done when the last line reads `sees <class> at <n>% ...` and the `operators` line reports 0 on the CPU.
 6. **Verify.** For each class: ask the user to show it to the camera, then `./board watch --seconds 3 --summary`. Done when every class is named correctly.
 7. **Show.** Open http://127.0.0.1:8790. `./board view` serves it, and so does a running `./board record`. Stop the page server when the user is done: while it runs, every program on this computer can see the camera picture.
@@ -139,10 +143,10 @@ On a new board `./board info` says `Board not found`, because the board runs Nuv
 - While the tool waits, the user does the buttons. The tool finds the drive and writes `build/firmware.bin` to it.
 - **The order matters: the tool first, then the buttons.** Left alone, macOS repairs and mounts the bootloader's drive, and 6 seconds after the drive appeared the board drops off USB. macOS then shows "Disk Not Ejected Properly". `./board recover` tells macOS not to mount this one drive while it runs. If the buttons came first, the tool says so and asks for them once more.
 
-**Windows.** Not run on a Windows machine yet, see "What is tested". It is the system Nuvoton made this bootloader for.
+**Windows.** Tested on Windows 11. It is the system Nuvoton made this bootloader for.
 
-- `./board recover`, then the user does the buttons. The tool waits two minutes for the drive. It needs no admin rights.
-- Windows may say "There's a problem with this drive". Nuvoton's note calls that harmless: the user closes the message without a scan.
+- `./board recover`, then the user does the buttons. The tool waits two minutes for the drive, so start it when the user is at the board. It needs no admin rights.
+- Windows says "There's a problem with this drive" and offers a scan. Nuvoton's note calls that harmless: the user closes the message without a scan.
 - The tool takes one drive only: removable, FAT, exactly 2 MB, and with no file on it yet. It copies `build/firmware.bin` onto it in order, piece by piece.
 - A drive that already holds a file is refused. The user does the buttons once more, and the tool runs again.
 - **By hand, without the tool.** After the buttons the user drags `build/firmware.bin` onto the new drive, waits until the copy has ended, then taps Reset. That is Nuvoton's own way. Its note is at the top of the bootloader sample the setup downloads: `third_party/M55M1BSP/SampleCode/ISP/ISP_MSC/main.c`.
@@ -176,7 +180,7 @@ The demo is written for the NuMaker-GestureAI-M55M1. It can be ported to another
 For a user who works in Nuvoton's environment. Say what was tried and what was not.
 
 - **Same base.** The firmware started from Nuvoton's image classification template for this board, in their NuML_Toolkit. Startup code, drivers, libraries and memory map are Nuvoton's. `firmware/vendor/README.md` lists every file and every change.
-- **GCC: built.** The firmware builds with the Arm GNU toolchain 14.3, the version Nuvoton's VS Code samples pin, and with 13.3. The check on GitHub builds both on every change. The build is CMake and Ninja: `firmware/CMakeLists.txt`.
+- **GCC: built.** The firmware builds with the Arm GNU toolchain 14.3, the version Nuvoton's VS Code samples pin, and with 13.3 and 14.2. The check on GitHub builds all three on every change. With 14.2 it also ran on the board, from Windows. The build is CMake and Ninja: `firmware/CMakeLists.txt`.
 - **Flashing: Nuvoton's bootloader.** `build/firmware.bin` goes onto the board by a plain file copy onto the bootloader's drive, see "The first flash". Nuvoton's flashing tools work through a debug probe, and this board carries none.
 - **Keil and Arm Compiler 6: not built by us.** A port needs four things: a project file, `.ramfunc` placed in ITCM in the scatter file, a guard around the GCC-only `optimize` attribute in `firmware/app/self_update.c`, and Nuvoton's libraries in their Keil build. Without the scatter line the update over USB erases the flash it runs from. Agree such a port with the user first.
 
@@ -214,6 +218,9 @@ The link protocol between board and host is specified in `firmware/app/usb_link.
 - **macOS shows "Disk Not Ejected Properly" after the buttons**, or the board appears on USB and is gone 6 seconds later. macOS mounted the bootloader's drive. Start `./board recover` first, then do the buttons: see "The first flash".
 - **Unsure whether the board showed up on USB at all?** On macOS the system log tells: `/usr/bin/log show --last 5m --predicate 'process == "kernel" AND sender == "IOUSBHostFamily" AND eventMessage CONTAINS "0x0416"'`. It prints a line each time the board came or went. `0x0416/0470` is the bootloader's drive, `0x0416/b002` is this demo's firmware. Read it before you blame the cable.
 - **The build fails.** The errors are printed. The full compiler output is in `build/build.log`.
+- **`DLL load failed while importing regor` on Windows.** Vela cannot start: the Microsoft Visual C++ Redistributable is missing. `./board setup` names the install. Ask the user first.
+- **`ARCHIVE_FILE_OUTSIDE_ALLOWED_ROOTS` from `upload_dataset`.** The DeepGate MCP server reads only the folders the agent's session started with, and this repo is not one of them. Adding the folder later did not help in our test. Use `dg dataset upload build/dataset.zip`, or start the agent inside this repo's folder.
+- **On Windows `git status` lists `stand/*.step` as modified, and nobody touched them.** Line endings, in a clone that is older than the repo's `.gitattributes` file. `git checkout -- stand` puts them right.
 - **`The serial port is busy`.** Only one program can hold the board's serial port. A live view steps aside for every `./board` command on its own. Anything else must be closed first, and ask the user before stopping a program you did not start. On macOS `lsof | grep usbmodem` finds it.
 
 ## What the code does not tell you

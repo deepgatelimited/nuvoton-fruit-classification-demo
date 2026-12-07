@@ -135,9 +135,65 @@ class MakeVenv(unittest.TestCase):
             self.assertEqual(started, [[sys.executable, "-m", "venv", venv]])
 
 
+class VelaStarts(unittest.TestCase):
+    """Found in the first Windows test: Vela was installed, the setup said ok, and Vela could not
+    start. A fresh Windows lacks a Microsoft library its compiled part needs."""
+
+    GERMAN = "ImportError: DLL load failed while importing regor: Das angegebene Modul wurde nicht gefunden."
+
+    def test_a_vela_that_starts_gives_no_error(self):
+        with mock.patch.object(host_setup, "VELA_STARTS", "pass"):
+            self.assertIsNone(host_setup.vela_error(sys.executable))
+
+    def test_a_vela_that_does_not_start_gives_the_last_line_it_printed(self):
+        fails = "raise ImportError('DLL load failed while importing regor: not found')"
+        with mock.patch.object(host_setup, "VELA_STARTS", fails):
+            self.assertEqual(host_setup.vela_error(sys.executable),
+                             "ImportError: DLL load failed while importing regor: not found")
+        self.assertTrue(host_setup.vela_error("no-such-python-anywhere"))
+
+    def test_the_check_loads_the_compiler_itself_not_only_its_package(self):
+        self.assertEqual(host_setup.VELA_STARTS, "import ethosu.vela.vela")
+
+    def test_windows_is_pointed_to_the_microsoft_library_in_any_language(self):
+        hint = host_setup.vela_hint(self.GERMAN, "windows")
+        for part in ("winget install Microsoft.VCRedist.2015+.x64", "administrator rights", "./board setup again"):
+            self.assertIn(part, hint)
+
+    def test_any_other_failure_is_shown_as_it_is(self):
+        other = "ModuleNotFoundError: No module named 'flatbuffers'"
+        for system, error in (("windows", other), ("macos", self.GERMAN), ("linux", other)):
+            hint = host_setup.vela_hint(error, system)
+            self.assertIn(error, hint)
+            self.assertNotIn("VCRedist", hint)
+
+    def tools(self, error):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(out), \
+                mock.patch.object(host_setup, "venv_python", return_value=sys.executable), \
+                mock.patch.object(host_setup, "python_version", return_value=(3, 13)), \
+                mock.patch.object(host_setup, "quiet", return_value=0), \
+                mock.patch.object(host_setup, "vela_error", return_value=error):
+            return host_setup.python_tools(tmp, "windows"), out.getvalue().splitlines()
+
+    def test_the_setup_is_not_complete_while_vela_cannot_start(self):
+        result, lines = self.tools(self.GERMAN)
+        self.assertEqual(result, "missing")
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("MISSING  Vela, Arm's model compiler, does not start"))
+
+    def test_with_a_vela_that_starts_the_line_is_the_one_it_always_was(self):
+        self.assertEqual(self.tools(None), ("ok", ["ok       Python tools in .venv"]))
+
+
 class FolderPath(unittest.TestCase):
+    def test_windows_is_told_about_a_folder_inside_onedrive(self):
+        warnings = host_setup.path_warnings("C:\\Users\\t\\OneDrive\\demo", "windows")
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("OneDrive", warnings[0])
+
     def test_windows_is_told_about_a_long_path(self):
-        long_path = "C:\\Users\\thomas\\Documents\\" + "x" * 60
+        long_path = "C:\\Users\\someone\\Documents\\" + "x" * 60
         warnings = host_setup.path_warnings(long_path, "windows")
         self.assertEqual(len(warnings), 1)
         self.assertIn(f"has {len(long_path)} characters", warnings[0])

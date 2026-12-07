@@ -83,7 +83,8 @@ def process_alive(pid: int) -> bool:
     """True while a process with this id exists.
 
     On Windows os.kill would end that process, whatever the signal, so the system is asked instead.
-    The Windows branch is written from the documentation and not tested on a Windows machine.
+    The Windows branch is written from the documentation. It ran in the first Windows test, in
+    December 2026: a live view stepped aside for ./board info and went on afterwards.
     """
     if pid <= 0:            # not a process. To os.kill such a number means a whole group of them
         return False

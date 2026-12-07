@@ -118,6 +118,14 @@ class Handover(unittest.TestCase):
                 ])
                 self.assertEqual(z.read("m55m1-model-library/vela.ini"), b"vela.ini")
 
+    def test_the_check_it_names_uses_the_python_that_has_the_tools(self):
+        # A plain "python" has no numpy on a fresh machine: seen in the first Windows test.
+        script = "build/handover/m55m1-model-library/selftest.py"
+        self.assertEqual(make_handover.check_command("windows"), ".venv/Scripts/python.exe " + script)
+        for system in ("macos", "linux"):
+            self.assertEqual(make_handover.check_command(system), ".venv/bin/python " + script)
+        self.assertTrue((ROOT / "handover" / "model-library" / "selftest.py").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,6 +35,9 @@ jobs:
           # The compiler version Nuvoton's own VS Code samples pin.
           - os: windows-latest
             gcc: '14.3.Rel1'
+          # The version winget installs, which is what the setup's hint leads a Windows user to.
+          - os: windows-latest
+            gcc: '14.2.Rel1'
     defaults:
       run:
         # On Windows this is Git Bash, the shell an AI coding agent uses there. It starts ./board,

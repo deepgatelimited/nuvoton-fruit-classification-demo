@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from board import ROOT, remove_tree  # noqa: E402
+from board import ROOT, remove_tree, this_system  # noqa: E402
 
 NAME = "m55m1-model-library"
 LEFT_OUT = (".DS_Store", "__pycache__")
@@ -47,10 +47,20 @@ def pack(root):
     return archive
 
 
+def check_command(system):
+    """The self test, started from the repo's folder with the Python that has the tools.
+
+    A plain "python" has none of them on a fresh machine. Forward slashes: PowerShell and Git Bash
+    both take them.
+    """
+    python = ".venv/Scripts/python.exe" if system == "windows" else ".venv/bin/python"
+    return f"{python} build/handover/{NAME}/selftest.py"
+
+
 def main():
     archive = pack(ROOT)
     print(f"wrote build/handover/{NAME}.zip, {os.path.getsize(archive) // 1024} KB")
-    print(f"check it with: cd build/handover/{NAME} && python selftest.py")
+    print(f"check it with: {check_command(this_system())}")
     return 0
 
 

@@ -23,8 +23,9 @@ in order, each one on the drive before the next starts, and the copy is not read
 The proof is the board itself: tap Reset, then ./board info shows the new build id.
 
 Written from Windows' documentation and from Nuvoton's sample bootloader in
-third_party/M55M1BSP/SampleCode/ISP/ISP_MSC/. The parts that ask Windows are not tested on
-a Windows machine yet. The decisions are plain functions with tests in tests/.
+third_party/M55M1BSP/SampleCode/ISP/ISP_MSC/. First run with the board in December 2026, on
+Windows 11: the drive was found, 360448 bytes went out, and after Reset the board ran the new
+build. The decisions are plain functions with tests in tests/.
 
 Usage:
   tools/flash_win.py --check                 find the board, write nothing
