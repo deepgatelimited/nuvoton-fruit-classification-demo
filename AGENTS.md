@@ -118,7 +118,7 @@ From an empty dataset to a model running on the board. Each step ends on a check
    - `wait_for_training_job` until the job has ended. Show the user the results.
    - `download_training_job`.
 
-   Done when a `.tflite` and its `.model_spec.json` are in `deepgate-downloads/`. Without the MCP server, the `dg` CLI does the same: `dg dataset upload`, `dg training submit`, `dg training get --watch`, `dg training download`. That last one writes into the current folder, so make `deepgate-downloads/` and run it there.
+   Done when a `.tflite` and its `.model_spec.json` are in `deepgate-downloads/`. Without the MCP server, the `dg` CLI does the same: `dg dataset upload`, `dg dataset list` for the dataset id, `dg training submit`, which prints the training job id, `dg training get --watch`, `dg training download`. That last one writes into the current folder, so make `deepgate-downloads/` and run it there.
 5. **Deploy.** `./board deploy deepgate-downloads/<name>.tflite`. It reads the class names from the specification beside the model. Done when the last line reads `sees <class> at <n>% ...` and the `operators` line reports 0 on the CPU.
 6. **Verify.** For each class: ask the user to show it to the camera, then `./board watch --seconds 3 --summary`. Done when every class is named correctly.
 7. **Show.** Open http://127.0.0.1:8790. `./board view` serves it, and so does a running `./board record`. Stop the page server when the user is done: while it runs, every program on this computer can see the camera picture.

@@ -22,11 +22,12 @@ Take photos with the board's camera, fine-tune an image classifier on [DeepGate]
 ./board pack         # check the photos and zip them for DeepGate
 ```
 
-Fine-tune on DeepGate: upload `build/dataset.zip`, train `mobilenet-v1`, download the model. An AI coding agent does this with the DeepGate MCP server. By hand it is four commands:
+Fine-tune on DeepGate: upload `build/dataset.zip`, train `mobilenet-v1`, download the model. An AI coding agent does this with the DeepGate MCP server. By hand it is five commands:
 
 ```bash
 dg dataset upload build/dataset.zip
-dg training submit <dataset-id> --architecture mobilenet-v1
+dg dataset list                                               # the first column is the dataset id
+dg training submit <dataset-id> --architecture mobilenet-v1   # prints the training job id
 dg training get <training-job-id> --watch
 dg training download <training-job-id>
 ```
