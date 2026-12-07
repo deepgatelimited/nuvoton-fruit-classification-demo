@@ -2,8 +2,9 @@
 """One entry point for the demo, on macOS, Linux and Windows.
 
 The starters find a Python and run this file: ./board on macOS and Linux, board.cmd on
-Windows. This file reads the command and starts the tools behind it as child processes,
-one after the other. It stops at the first that fails and returns its exit code.
+Windows. This file reads the command and starts the tools behind it, one after the other.
+It stops at the first that fails and returns its exit code. On macOS and Linux the last
+tool takes this process's place, see replace_with().
 
 Standard library only, and no syntax newer than Python 3.8: ./board setup must start with
 whatever Python the machine has, before .venv exists.
@@ -237,6 +238,23 @@ def run(command):
     return 128 - code if code < 0 else code
 
 
+def replace_with(command):
+    """Let a tool take this process's place. Returns only when the tool could not start.
+
+    ./board then is the tool: whatever stops ./board stops the tool, also a signal that cannot
+    be passed on. It was like this when ./board was a shell script, and a page server must not
+    stay behind when its ./board view is stopped. Windows cannot do this: there the tool is a
+    child, see run().
+    """
+    sys.stdout.flush()
+    sys.stderr.flush()
+    try:
+        os.execvp(command[0], command)
+    except OSError as error:
+        print(f"Could not start {command[0]}: {error.strerror or error}", flush=True)
+    return 127
+
+
 def main(argv=None):
     if sys.version_info < (3, 8):
         print("Python 3.8 or newer is needed to start. This is Python {}.{}.".format(*sys.version_info[:2]))
@@ -250,7 +268,9 @@ def main(argv=None):
         return stop.code
     for line in lines:
         print(line, flush=True)
-    for child in commands:
+    for position, child in enumerate(commands):
+        if position == len(commands) - 1 and os.name != "nt":
+            return replace_with(child)
         code = run(child)
         if code != 0:
             return code

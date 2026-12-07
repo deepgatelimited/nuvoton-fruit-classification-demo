@@ -240,6 +240,22 @@ class Children(unittest.TestCase):
         self.assertEqual(board.run([sys.executable, "-c", "import sys; sys.exit(3)"]), 3)
         self.assertEqual(board.run([sys.executable, "-c", "pass"]), 0)
 
+    @unittest.skipIf(os.name == "nt", "Windows cannot replace a process: there the tool stays a child")
+    def test_on_macos_and_linux_the_last_tool_takes_the_place_of_board(self):
+        # The tool prints its own process id. It must be the id of the process that was started as board.
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import board; "
+                "board.replace_with([sys.executable, '-c', 'import os; print(os.getpid())'])")
+        started = subprocess.Popen([sys.executable, "-c", code, str(ROOT / "tools")], stdout=subprocess.PIPE,
+                                   universal_newlines=True)
+        printed, _ = started.communicate(timeout=30)
+        self.assertEqual(int(printed), started.pid)
+        self.assertEqual(started.returncode, 0)
+
+    def test_a_tool_that_cannot_take_the_place_is_reported_not_raised(self):
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(board.replace_with([os.path.join("no", "such", "program")]), 127)
+        self.assertIn("Could not start", said.getvalue())
+
     def test_a_tool_that_cannot_be_started_is_reported_not_raised(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
