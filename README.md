@@ -7,8 +7,8 @@ Take photos with the board's camera, fine-tune an image classifier on [DeepGate]
 ## What you need
 
 - A Nuvoton NuMaker-GestureAI-M55M1 board and a USB-C cable.
-- A Mac. The demo is tested on macOS only. [`AGENTS.md`](AGENTS.md) says what is macOS-specific.
-- The Arm GNU toolchain 13 or newer, CMake 3.20 or newer, Ninja, git, Python 3.10 or newer.
+- A computer with macOS, Windows or Linux. See "What is tested" below.
+- The Arm GNU toolchain 13 or newer, CMake 3.20 or newer, Ninja, git, and Python 3.10 to 3.13. `./board setup` checks them and says how to get what is missing.
 - A DeepGate account, and the DeepGate MCP server or the `dg` CLI, 0.8.0 or newer.
 - Optional: the desk stand from the video. Its print files are in [`stand/`](stand/README.md).
 
@@ -20,16 +20,35 @@ Take photos with the board's camera, fine-tune an image classifier on [DeepGate]
 ./board pack         # check the photos and zip them for DeepGate
 ```
 
-Fine-tune on DeepGate: upload `build/dataset.zip`, train `mobilenet-v1`, download the model.
+Fine-tune on DeepGate: upload `build/dataset.zip`, train `mobilenet-v1`, download the model. An AI coding agent does this with the DeepGate MCP server. By hand it is four commands:
+
+```bash
+dg dataset upload build/dataset.zip
+dg training submit <dataset-id> --architecture mobilenet-v1
+dg training get <training-job-id> --watch
+dg training download <training-job-id>
+```
+
+The MCP server puts the model into `deepgate-downloads/`. The `dg` command puts it into the current folder.
 
 ```bash
 ./board deploy deepgate-downloads/<name>.tflite   # compile for the NPU, build, flash over USB
 ./board view         # live result page on http://127.0.0.1:8790
 ```
 
-A new board needs one first flash through its USB bootloader. On a Mac: run `./board recover` first, then hold User, tap Reset, release User. [`AGENTS.md`](AGENTS.md) has the steps for each system, and what to do when something fails.
+A new board needs one first flash through its USB bootloader: run `./board recover` first, then hold User, tap Reset, release User. On a Mac it asks for your password. [`AGENTS.md`](AGENTS.md) has the steps for each system, and what to do when something fails.
 
-`./board` without arguments lists every command.
+`./board` without arguments lists every command. On Windows, type the same commands in PowerShell. In cmd it is `board` instead of `./board`.
+
+## What is tested
+
+As of December 2026.
+
+- **macOS:** the whole loop with the board.
+- **Windows and Linux:** setup, build and the host tests, by a check on GitHub on every change. Not yet with a board.
+- **Nuvoton's own tools:** the firmware builds with the Arm GNU toolchain 14.3, the version Nuvoton's VS Code samples pin. It is not built with Keil.
+
+[`AGENTS.md`](AGENTS.md) has the details, under "What is tested" and "With Nuvoton's own tools".
 
 ## What is in here
 

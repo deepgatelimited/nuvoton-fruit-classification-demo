@@ -1,5 +1,6 @@
-# Build check: the firmware compiles and links, and the host tests pass, on Windows, Linux and macOS.
-# No board is involved. Flashing and the USB link are tested by hand, see AGENTS.md.
+# Build check: the demo's own commands set up, build and pack on Windows, Linux and macOS,
+# and the host tests pass. No board is involved. Flashing and the USB link are tested by hand,
+# see AGENTS.md.
 name: Build check
 
 on:
@@ -16,9 +17,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Nuvoton's board package, the same tag and commit as the setup fetches.
-  BSP_TAG: V3.01.005
+  # The commit of Nuvoton's board package that tools/host_setup.py fetches. Here it names the cache.
   BSP_COMMIT: adb58c8527521738a2423f39d61e092241d0da52
+  STARTER_MODEL: handover/model-library/example/person_detect.tflite
 
 jobs:
   build:
@@ -36,9 +37,11 @@ jobs:
             gcc: '14.3.Rel1'
     defaults:
       run:
+        # On Windows this is Git Bash, the shell an AI coding agent uses there. It starts ./board,
+        # the same file as on macOS and Linux. PowerShell and cmd have their own steps below.
         shell: bash
     steps:
-      - name: Long paths for the clone of Nuvoton's package
+      - name: Long paths for Nuvoton's package
         if: runner.os == 'Windows'
         run: git config --global core.longpaths true
 
@@ -60,45 +63,72 @@ jobs:
           ninja --version || python -m pip install ninja
           ninja --version
           python --version
+          grep -q "$BSP_COMMIT" tools/host_setup.py
 
       - name: Nuvoton's board package, from the cache
-        id: bsp
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: third_party/M55M1BSP
           key: bsp-${{ runner.os }}-${{ env.BSP_COMMIT }}
 
-      - name: Nuvoton's board package, fresh
-        if: steps.bsp.outputs.cache-hit != 'true'
+      - name: ./board setup
         run: |
-          mkdir -p third_party
-          git clone --depth 1 --branch "$BSP_TAG" -c core.longpaths=true -c core.autocrlf=false \
-            https://github.com/OpenNuvoton/M55M1BSP.git third_party/M55M1BSP
-          test "$(git -C third_party/M55M1BSP rev-parse HEAD)" = "$BSP_COMMIT"
+          ./board setup | tee setup.out
+          grep -q "^Setup complete" setup.out
 
-      - name: Python packages
-        run: python -m pip install -r requirements.txt
-
-      - name: Model files from the starter model
+      - name: Build with the starter model as a library
         run: |
-          python tools/gen_model_lib.py handover/model-library/example/person_detect.tflite \
-            --labels "no person,person" --out build/model_library
-
-      - name: Build the firmware
-        run: |
-          mkdir -p firmware/generated
-          printf '#define BUILD_ID "build-check"\n' > firmware/generated/build_id.h
-          # Full paths in the form CMake reads on every system, also on Windows.
-          full() { python -c "import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_posix())" "$1"; }
-          cmake -S firmware -B build -G Ninja \
-            "-DCMAKE_TOOLCHAIN_FILE=$(full firmware/cmake/arm-none-eabi-m55.cmake)" \
-            "-DMODEL_PACKAGE=$(full build/model_library/hard)"
-          cmake --build build
+          ./board deploy-lib "$STARTER_MODEL" --labels "no person,person" --no-flash | tee build.out
+          grep -q "^built build/firmware.bin" build.out
           arm-none-eabi-size build/firmware.elf
-          ls -l build/firmware.bin
+
+      - name: Build with the starter model and TensorFlow Lite Micro
+        run: |
+          ./board deploy "$STARTER_MODEL" --labels "no person,person" --no-flash | tee build.out
+          grep -q "^built build/firmware.bin" build.out
+          arm-none-eabi-size build/firmware.elf
+
+      - name: Hand-over package and its self test
+        run: |
+          ./board handover
+          PY="$PWD/.venv/bin/python"; [ -x "$PY" ] || PY="$PWD/.venv/Scripts/python.exe"
+          cd build/handover/m55m1-model-library
+          "$PY" selftest.py | tee selftest.out
+          grep -q "^PASS" selftest.out
 
       - name: Host tests
-        run: python -m unittest discover -s tests
+        run: |
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" -m unittest discover -s tests
+
+      # The two shells a Windows user types into. Both must pick board.cmd, pass a quoted
+      # argument through whole, and hand back the exit code.
+      - name: Windows, PowerShell
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $starter = (Get-Command ./board).Source
+          Write-Host "./board is $starter"
+          if (-not $starter.EndsWith('board.cmd')) { Write-Host "PowerShell must pick board.cmd"; exit 1 }
+          ./board help
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./board nonsense | Out-Null
+          if ($LASTEXITCODE -ne 2) { Write-Host "an unknown command must give exit code 2, got $LASTEXITCODE"; exit 1 }
+          ./board deploy-lib $env:STARTER_MODEL --labels "no person,person" --no-flash
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./board build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tools/flash_win.py --check --wait 2
+          if ($LASTEXITCODE -eq 0) { Write-Host "there is no board here: the check must time out"; exit 1 }
+          exit 0
+
+      - name: Windows, cmd
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call board help || exit /b 1
+          call board deploy-lib %STARTER_MODEL% --labels "no person,person" --no-flash || exit /b 1
+          call board.cmd build || exit /b 1
 
       - name: Keep the firmware
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -107,4 +137,5 @@ jobs:
           path: |
             build/firmware.bin
             build/firmware.elf
+            build/build.log
           if-no-files-found: error
