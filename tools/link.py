@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pack_dataset import CLASS_NAME_RULE, clean_class_name, highest_photo_number  # noqa: E402
 
 NUVOTON_VID = 0x0416
+DEMO_PID = 0xB002                   # this demo's firmware, see firmware/vendor/Device/VCOM/vcom_serial.h
 MAGIC = b"DGLK"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,17 +34,49 @@ ROOT = Path(__file__).resolve().parent.parent
 # to this file. Every live view (tools/view.py) then lets go of the port, whichever folder it was
 # started from. The file sits in the user's temporary folder for that reason.
 LOCK_FILE = Path(tempfile.gettempdir()) / "m55m1-demo-link.lock"
+LOCK_TRIES = 10                     # Windows refuses to change a file in the instant another program
+LOCK_TRY_SECONDS = 0.05             # has it open. The live view reads the lock file many times a second.
 UPDATE_MAX_BYTES = 640 * 1024       # the firmware's limit for an update over USB (firmware/app/self_update.c)
 
 
-def claim_port():
-    """Write this process into the lock file. Never through a link another user may have planted."""
+def with_patience(action):
+    """Run a change to the lock file. Refused by Windows because of a reader: try again for half a second."""
+    for _ in range(LOCK_TRIES - 1):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(LOCK_TRY_SECONDS)
+    return action()
+
+
+def write_lock(text: str):
+    """Put this text in the lock file. Never through a link another user may have planted."""
     no_follow = getattr(os, "O_NOFOLLOW", 0)        # Windows has no such flag: look before opening there
     if not no_follow and LOCK_FILE.is_symlink():
         raise OSError(f"{LOCK_FILE} is a link, not a file. Remove it and try again.")
     fd = os.open(LOCK_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | no_follow, 0o600)
     with os.fdopen(fd, "w") as f:
-        f.write(f"{os.getpid()}\n")
+        f.write(text)
+
+
+def claim_port():
+    """Write this process into the lock file. Every live view then lets go of the serial port."""
+    with_patience(lambda: write_lock(f"{os.getpid()}\n"))
+
+
+def release_port():
+    """Give the port back: remove the lock file. Where it cannot be removed, empty it.
+
+    An empty lock file claims nothing, see port_is_claimed(). A lock that can be neither removed
+    nor emptied is left: its claim ends with this process.
+    """
+    try:
+        with_patience(lambda: LOCK_FILE.unlink(missing_ok=True))
+    except OSError:
+        try:
+            with_patience(lambda: write_lock(""))
+        except OSError:
+            pass
 
 
 def process_alive(pid: int) -> bool:
@@ -52,15 +85,25 @@ def process_alive(pid: int) -> bool:
     On Windows os.kill would end that process, whatever the signal, so the system is asked instead.
     The Windows branch is written from the documentation and not tested on a Windows machine.
     """
+    if pid <= 0:            # not a process. To os.kill such a number means a whole group of them
+        return False
     if os.name == "nt":
         import ctypes
+        from ctypes import wintypes
         query_limited, still_active = 0x1000, 259
-        kernel = ctypes.windll.kernel32
+        kernel = ctypes.WinDLL("kernel32")
+        # Declared, so a handle is not cut to 32 bits on its way in and out.
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, wintypes.LPDWORD]
+        kernel.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel.CloseHandle.restype = wintypes.BOOL
         handle = kernel.OpenProcess(query_limited, False, pid)
         if not handle:
             return False
         try:
-            code = ctypes.c_ulong()
+            code = wintypes.DWORD()
             return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == still_active
         finally:
             kernel.CloseHandle(handle)
@@ -87,20 +130,35 @@ def firmware_problem(image: bytes) -> str | None:
 
 
 def port_is_claimed() -> bool:
-    """True while a tool holds the port. A claim left behind by a killed tool does not count."""
+    """True while a tool holds the port. A claim left behind by a killed tool does not count.
+
+    Neither does a lock file that is empty or cannot be read: a tool that could not remove its
+    lock on Windows empties it instead.
+    """
     try:
         return process_alive(int(LOCK_FILE.read_text().strip()))
     except (OSError, ValueError):
         return False
 
 
+def board_ports(ports=None) -> list[str]:
+    """The serial ports of boards that run this demo's firmware.
+
+    Vendor and product id must both match: other Nuvoton devices on the same computer, a debug
+    probe or another board, are not ours.
+    """
+    if ports is None:
+        ports = list_ports.comports()
+    return [p.device for p in ports if p.vid == NUVOTON_VID and p.pid == DEMO_PID]
+
+
 def find_port_or_none():
-    ports = [p.device for p in list_ports.comports() if p.vid == NUVOTON_VID]
+    ports = board_ports()
     return ports[0] if len(ports) == 1 else None
 
 
 def find_port() -> str:
-    ports = [p.device for p in list_ports.comports() if p.vid == NUVOTON_VID]
+    ports = board_ports()
     if not ports:
         sys.exit("Board not found. Is it plugged in and running the demo firmware?")
     if len(ports) > 1:
@@ -273,7 +331,7 @@ def wait_for_port(seconds: float, present: bool = True) -> bool:
     """Wait until the board's serial port is there (or, with present=False, gone)."""
     deadline = time.time() + seconds
     while time.time() < deadline:
-        if any(p.vid == NUVOTON_VID for p in list_ports.comports()) == present:
+        if bool(board_ports()) == present:
             return True
         time.sleep(0.2)
     return False
@@ -434,7 +492,7 @@ def main():
                 link.close()
         except Exception:
             pass
-        LOCK_FILE.unlink(missing_ok=True)
+        release_port()
 
 
 if __name__ == "__main__":

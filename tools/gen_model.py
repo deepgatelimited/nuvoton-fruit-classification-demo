@@ -187,7 +187,7 @@ def dense_layers_with_one_scale(data: bytes) -> tuple[bytes, int]:
 
 
 def arena_bytes(summary: Path) -> int:
-    with summary.open() as f:
+    with summary.open(encoding="utf-8", newline="") as f:
         row = next(csv.DictReader(f))
     sram = float(row["sram_memory_used"]) * 1024
     # Same headroom rule as Nuvoton's generator: 20 percent, rounded up to 1 KB.
@@ -225,7 +225,8 @@ def write_files(info, labels, arena, source_name, logits, arena_rule):
         + "private:\n"
         + f"    tflite::MicroMutableOpResolver<{max(info['opcode_count'], 1)}> m_opResolver;\n"
         + "};\n\n"
-        + "#endif /* GENERATED_DEMO_MODEL_HPP */\n"
+        + "#endif /* GENERATED_DEMO_MODEL_HPP */\n",
+        encoding="utf-8",
     )
 
     label_lines = "\n".join(f"    {json.dumps(label)}," for label in labels)
@@ -245,7 +246,8 @@ def write_files(info, labels, arena, source_name, logits, arena_rule):
         + c_array(info["bytes"])
         + "\n};\n\n"
         + "const uint8_t *GetModelData()\n{\n    return s_modelData;\n}\n\n"
-        + "size_t GetModelSize()\n{\n    return sizeof(s_modelData);\n}\n"
+        + "size_t GetModelSize()\n{\n    return sizeof(s_modelData);\n}\n",
+        encoding="utf-8",
     )
 
 
@@ -257,7 +259,7 @@ def read_labels(tflite: Path, given: str | None) -> list[str]:
         spec = tflite.with_name(tflite.stem + ".model_spec.json")
         if not spec.exists():
             sys.exit(f"No class names. Pass --labels a,b,c or put {spec.name} next to the model.")
-        labels = json.loads(spec.read_text())["postprocessing"]["labels"]
+        labels = json.loads(spec.read_text(encoding="utf-8"))["postprocessing"]["labels"]
     for label in labels:
         if "," in label or not label.isprintable() or len(label) > MAX_LABEL:
             sys.exit(f"Class name {label[:60]!r} is not supported: no commas or control characters, "

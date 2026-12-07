@@ -205,6 +205,20 @@ def wait_for_board(seconds, hold):
         time.sleep(0.5)
 
 
+def image_problem(image: bytes):
+    """Why these bytes cannot be an application image for the chip's flash, or None when they can.
+
+    A firmware starts with its stack pointer and its reset address. tools/flash_win.py makes the
+    same check before it copies a file to the bootloader's drive.
+    """
+    if not 0 < len(image) <= APROM_BYTES:
+        return f"Firmware is {len(image)} bytes. It must fit in {APROM_BYTES} bytes of flash."
+    stack, reset = (int.from_bytes(image[i:i + 4], "little") for i in (0, 4))
+    if not (0x20000000 <= stack < 0x20400000 and 0x00100000 <= reset < 0x00300000):
+        return f"This does not look like an M55M1 application image (stack {stack:#x}, reset {reset:#x})."
+    return None
+
+
 def check_boot_sector(sector0: bytes):
     le16 = lambda off: int.from_bytes(sector0[off:off + 2], "little")
     expected = {
@@ -235,11 +249,9 @@ def main():
         if args.firmware is None:
             sys.exit("Give the firmware .bin to flash, or use --check.")
         image = args.firmware.read_bytes()
-        if not 0 < len(image) <= APROM_BYTES:
-            sys.exit(f"Firmware is {len(image)} bytes. It must fit in {APROM_BYTES} bytes of flash.")
-        stack, reset = (int.from_bytes(image[i:i + 4], "little") for i in (0, 4))
-        if not (0x20000000 <= stack < 0x20400000 and 0x00100000 <= reset < 0x00300000):
-            sys.exit(f"This does not look like an M55M1 application image (stack {stack:#x}, reset {reset:#x}).")
+        problem = image_problem(image)
+        if problem:
+            sys.exit(problem)
         if os.geteuid() != 0:
             sys.exit("Writing to the drive needs admin rights. Run again with sudo.")
 
