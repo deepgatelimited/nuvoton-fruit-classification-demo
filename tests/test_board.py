@@ -160,8 +160,8 @@ class Deploy(Plans):
                 self.assertTrue(stop.message.startswith(f"Usage: ./board {command} "), stop.message)
 
     def test_cmake_gets_forward_slashes_on_windows(self):
-        self.assertEqual(board.cmake_path("C:\\Users\\thomas\\demo\\build\\model_library\\hard", "windows"),
-                         "C:/Users/thomas/demo/build/model_library/hard")
+        self.assertEqual(board.cmake_path("C:\\Users\\someone\\demo\\build\\model_library\\hard", "windows"),
+                         "C:/Users/someone/demo/build/model_library/hard")
         self.assertEqual(board.cmake_path("/home/me/odd\\name", "linux"), "/home/me/odd\\name")
 
 
