@@ -1,0 +1,19 @@
+# Line endings. The starter for macOS and Linux and the sources keep LF on every system:
+# a shell does not start a script that has Windows line endings. The Windows starter gets
+# CRLF, which cmd expects.
+board           text eol=lf
+*.py            text eol=lf
+*.sh            text eol=lf
+*.ld            text eol=lf
+*.cmake         text eol=lf
+CMakeLists.txt  text eol=lf
+board.cmd       text eol=crlf
+
+# Never to be converted or shown as text
+*.tflite        binary
+*.3mf           binary
+*.stl           binary
+*.step          binary
+*.jpg           binary
+*.png           binary
+*.a             binary

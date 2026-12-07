@@ -7,7 +7,7 @@ A quantized `.tflite` goes in. `libmodel.a` and `model.h` come out, for the Nuvo
 - An Arm compiler turns the source into a static library.
 - The library holds no TensorFlow Lite Micro. `run_model()` calls Arm's Ethos-U driver directly.
 
-Status, 19 Nov 2026: runs on one board with two image classifiers. Tested on macOS only.
+Status, 19 Nov 2026: runs on one board with two image classifiers, built on macOS. Since 7 Dec 2026 the self test also passes on Windows and Linux, in the check on GitHub.
 
 ## Run it
 

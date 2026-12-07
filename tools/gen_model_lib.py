@@ -66,7 +66,8 @@ def run_vela(tflite: Path, out_dir: Path, raw: bool) -> None:
            f"--config={VELA_INI}", f"--output-dir={out_dir}"]
     if raw:
         cmd.append("--output-format=raw")
-    done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          encoding="utf-8", errors="replace")
     if done.returncode != 0:
         sys.exit(f"Vela failed on {tflite.name}:\n{done.stdout[-2000:]}")
 
@@ -105,7 +106,7 @@ def read_labels(tflite: Path, given: str | None, spec: Path | None) -> list[str]
         spec = spec or tflite.with_name(tflite.stem + ".model_spec.json")
         if not spec.exists():
             sys.exit(f"No class names. Pass --labels a,b,c or --spec, or put {spec.name} next to the model.")
-        labels = json.loads(spec.read_text())["postprocessing"]["labels"]
+        labels = json.loads(spec.read_text(encoding="utf-8"))["postprocessing"]["labels"]
     for label in labels:
         if "," in label or not label.isprintable() or len(label) > MAX_LABEL:
             sys.exit(f"Class name {label[:60]!r} is not supported: no commas or control characters, "
@@ -343,8 +344,8 @@ def main():
     for d in (src_dir, inc_dir):
         d.mkdir(parents=True)
 
-    (inc_dir / "model.h").write_text(model_h(tflite.name, info, layout, labels, logits))
-    (src_dir / "model.c").write_text(model_c(tflite.name, info, layout, labels))
+    (inc_dir / "model.h").write_text(model_h(tflite.name, info, layout, labels, logits), encoding="utf-8")
+    (src_dir / "model.c").write_text(model_c(tflite.name, info, layout, labels), encoding="utf-8")
     flags = compile_flags(args.arena_section)
     if not args.source_only:
         lib_dir.mkdir(parents=True)
@@ -364,7 +365,7 @@ def main():
         "labels": labels,
         "output_is_logits": logits,
         "needs": ["Arm Ethos-U core driver: ethosu_reserve_driver, ethosu_invoke_v3, ethosu_release_driver"],
-    }, indent=2) + "\n")
+    }, indent=2) + "\n", encoding="utf-8")
 
     print(f"model      {tflite.name}")
     print(f"input      {info['input_shape']}")

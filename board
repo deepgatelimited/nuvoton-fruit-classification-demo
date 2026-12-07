@@ -1,95 +1,14 @@
 #!/bin/sh
 # One entry point for the demo. Run ./board without arguments for the list of commands.
-set -eu
+# This starter only finds a Python. The commands are in tools/board.py.
+# On Windows, board.cmd does the same for PowerShell and cmd, and this file serves Git Bash.
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-PY="$ROOT/.venv/bin/python"
-
-usage() {
-  cat <<'USAGE'
-Usage: ./board <command>
-
-  setup                     install what is missing and check the machine (safe to repeat)
-
-  info                      what the board runs: build, model input, classes
-  watch [--seconds N]       print live results (add --summary for one line)
-  snap FILE [--preview]     save one camera picture
-  view                      live result page on http://127.0.0.1:8790
-
-  record                    photo recorder page on http://127.0.0.1:8790/record
-  capture CLASS [--count N] the same from the terminal: photos from the board camera to dataset/CLASS/
-  pack                      check dataset/ and zip it for DeepGate: build/dataset.zip
-  deploy MODEL.tflite       compile for the NPU, build, flash over USB, check the result
-                            (add --cpu-only to leave the NPU out and measure what it gains)
-  deploy-lib MODEL.tflite   the same, with the model as a library: libmodel.a and model.h
-  deploy-lib FOLDER         build, flash and check a model library that already exists
-
-  handover                  pack the model library generator for the platform team: build/handover/
-
-  build                     build the firmware only
-  flash                     send build/firmware.bin to the board over USB
-  recover                   flash through the USB bootloader (needs buttons and the Mac password)
-USAGE
-}
-
-need_setup() {
-  [ -x "$PY" ] || { echo "Not set up yet. Run: ./board setup"; exit 1; }
-}
-
-cmd="${1:-help}"
-[ $# -gt 0 ] && shift
-
-case "$cmd" in
-  setup)
-    exec "$ROOT/tools/setup.sh" "$@" ;;
-  info|watch|snap|capture|flash)
-    need_setup
-    exec "$PY" "$ROOT/tools/link.py" "$cmd" "$@" ;;
-  view)
-    need_setup
-    exec "$PY" "$ROOT/tools/view.py" "$@" ;;
-  record)
-    need_setup
-    exec "$PY" "$ROOT/tools/view.py" --record "$@" ;;
-  pack)
-    need_setup
-    exec "$PY" "$ROOT/tools/pack_dataset.py" "$@" ;;
-  build)
-    need_setup
-    exec "$ROOT/tools/build.sh" "$@" ;;
-  deploy)
-    need_setup
-    [ $# -ge 1 ] || { echo "Usage: ./board deploy MODEL.tflite [--labels a,b,c] [--cpu-only]"; exit 2; }
-    "$PY" "$ROOT/tools/gen_model.py" "$@"
-    "$ROOT/tools/build.sh" -DMODEL_PACKAGE=
-    "$PY" "$ROOT/tools/link.py" flash
-    exec "$PY" "$ROOT/tools/link.py" watch --seconds 3 --summary ;;
-  deploy-lib)
-    need_setup
-    [ $# -ge 1 ] || { echo "Usage: ./board deploy-lib MODEL.tflite [--labels a,b,c]   or   ./board deploy-lib FOLDER"; exit 2; }
-    if [ -d "$1" ]; then
-      # A model library that already exists: lib/libmodel.a and include/model.h, at its root or under hard/.
-      PKG="$(cd "$1" && pwd)"
-      [ -f "$PKG/lib/libmodel.a" ] || PKG="$PKG/hard"
-      if [ ! -f "$PKG/lib/libmodel.a" ] || [ ! -f "$PKG/include/model.h" ]; then
-        echo "No model library in $1. Expected lib/libmodel.a and include/model.h, at its root or under hard/."
-        exit 1
-      fi
-    else
-      "$PY" "$ROOT/tools/gen_model_lib.py" "$@" --out "$ROOT/build/model_library"
-      PKG="$ROOT/build/model_library/hard"
-    fi
-    "$ROOT/tools/build.sh" "-DMODEL_PACKAGE=$PKG"
-    "$PY" "$ROOT/tools/link.py" flash
-    exec "$PY" "$ROOT/tools/link.py" watch --seconds 3 --summary ;;
-  handover)
-    need_setup
-    exec "$ROOT/tools/make_handover.sh" "$@" ;;
-  recover)
-    exec "$ROOT/tools/flash.sh" "$@" ;;
-  help|-h|--help)
-    usage ;;
-  *)
-    echo "Unknown command: $cmd"
-    usage
-    exit 2 ;;
-esac
+for PY in "$ROOT/.venv/bin/python" "$ROOT/.venv/Scripts/python.exe"; do
+  [ -x "$PY" ] && exec "$PY" "$ROOT/tools/board.py" "$@"
+done
+# Before the setup: any Python that really runs. A name on the PATH can be an empty stand-in.
+for PY in python3 python "py -3"; do
+  $PY -c "" >/dev/null 2>&1 && exec $PY "$ROOT/tools/board.py" "$@"
+done
+echo "No Python found. Install Python 3.10 or newer, then run ./board setup."
+exit 1

@@ -50,6 +50,9 @@ PHOTO_INTERVAL = 0.25       # seconds between two photos the board is asked for 
 MAX_PHOTOS = 1000           # per press of Record; also where a recording that runs until Stop ends
 RGB888 = 3                  # bytes per pixel of a training photo; the live preview has 2
 MAX_BODY = 4096             # bytes of a request body; the page sends a few dozen
+# How a closed browser tab shows up while a stream is written. Windows reports it as "aborted".
+GONE = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
+IN_USE = "A program has a file of this class open. Close it and try again."
 
 
 def asset_file(name: str) -> Path | None:
@@ -229,6 +232,18 @@ def read_board(state: State, port: str | None, fps: float):
         time.sleep(0.3)
 
 
+class PageServer(ThreadingHTTPServer):
+    """The web server of the two pages.
+
+    Python's web server asks the system to reuse its address. On Windows that lets a second
+    server listen on the same port, and "already running" would never be noticed. So there the
+    port is taken for this server alone. Sharing the port is switched off on every system.
+    """
+    allow_reuse_address = os.name != "nt"
+    allow_reuse_port = False
+    daemon_threads = True
+
+
 def make_handler(state: State, http_port: int):
     # The page is for this computer only. Requests that name another host, or come from
     # another web page, are refused.
@@ -317,7 +332,11 @@ def make_handler(state: State, http_port: int):
             else:
                 TRASH.mkdir(parents=True, exist_ok=True)
                 target = TRASH / f"{label}-{time.strftime('%Y%m%d-%H%M%S')}"
-                shutil.move(str(folder), str(target))
+                try:
+                    shutil.move(str(folder), str(target))
+                except PermissionError:     # Windows does not move a file that a program has open
+                    self.reply_json(409, {"error": IN_USE})
+                    return
                 self.reply_json(200, {"moved_to": str(target.relative_to(ROOT))})
 
         def remove_photo(self, label, name):
@@ -331,7 +350,11 @@ def make_handler(state: State, http_port: int):
             target = trash / name
             if target.exists():
                 target = trash / f"{target.stem}-{time.strftime('%Y%m%d-%H%M%S')}{target.suffix}"
-            shutil.move(str(folder / name), str(target))
+            try:
+                shutil.move(str(folder / name), str(target))
+            except PermissionError:
+                self.reply_json(409, {"error": IN_USE})
+                return
             self.reply_json(200, {"moved_to": str(target.relative_to(ROOT))})
 
         def photos(self, label):
@@ -376,7 +399,7 @@ def make_handler(state: State, http_port: int):
                     self.wfile.write(f"data: {json.dumps(state.snapshot())}\n\n".encode())
                     self.wfile.flush()
                     time.sleep(0.1)
-            except (BrokenPipeError, ConnectionResetError):
+            except GONE:
                 pass
 
         def camera(self):
@@ -396,7 +419,7 @@ def make_handler(state: State, http_port: int):
                     self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
                                      + str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n")
                     self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError):
+            except GONE:
                 pass
 
     return Handler
@@ -414,7 +437,7 @@ def main():
     url = f"http://127.0.0.1:{args.http}"
     shown, name = (url + "/record", "The recorder") if args.record else (url, "The live view")
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.http), make_handler(state := State(), args.http))
+        server = PageServer(("127.0.0.1", args.http), make_handler(state := State(), args.http))
     except OSError:
         # The port is taken. Most likely the live view is already running.
         try:
@@ -424,7 +447,6 @@ def main():
         except Exception:
             sys.exit(f"Port {args.http} is in use by another program. Try: ./board view --http {args.http + 1}")
     threading.Thread(target=read_board, args=(state, args.port, args.fps), daemon=True).start()
-    server.daemon_threads = True
     print(f"{name} is on {shown}  (Ctrl-C to stop)", flush=True)
     try:
         server.serve_forever()

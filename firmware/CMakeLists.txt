@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 # Firmware for the Nuvoton NuMaker-GestureAI-M55M1 (M55M1R2LJAE, Ethos-U55).
 #
 #   app/        our code: the demo loop, the USB link, the self-update
-#   generated/  written by tools/gen_model.py and tools/build.sh, never edited by hand
+#   generated/  written by tools/gen_model.py and tools/build.py, never edited by hand
 #   vendor/     Nuvoton's board support for this demo, see vendor/README.md
 #
 # Drivers and libraries come from Nuvoton's M55M1BSP in third_party/.
