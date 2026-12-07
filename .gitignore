@@ -27,5 +27,5 @@ recordings/
 .claude/
 .env*
 
-# Written by tools/gen_model.py and tools/build.sh
+# Written by tools/gen_model.py and tools/build.py
 firmware/generated/
