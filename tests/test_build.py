@@ -25,15 +25,15 @@ CMAKE_INSTALL_SO_NO_EXE:INTERNAL=0
 
 class CMakeCache(unittest.TestCase):
     def test_on_windows_the_cache_of_this_folder_is_kept_although_cmake_writes_other_slashes(self):
-        cache = CACHE.format("C:/Users/thomas/m55m1-vision-demo/firmware")
-        for source in ("C:\\Users\\thomas\\m55m1-vision-demo\\firmware",
-                       "c:\\users\\Thomas\\m55m1-vision-demo\\firmware",       # Windows ignores case
-                       "C:\\Users\\thomas\\m55m1-vision-demo\\tools\\..\\firmware"):
+        cache = CACHE.format("C:/Users/someone/m55m1-vision-demo/firmware")
+        for source in ("C:\\Users\\someone\\m55m1-vision-demo\\firmware",
+                       "c:\\users\\Someone\\m55m1-vision-demo\\firmware",       # Windows ignores case
+                       "C:\\Users\\someone\\m55m1-vision-demo\\tools\\..\\firmware"):
             self.assertFalse(build.cache_is_stale(cache, source, ntpath), source)
 
     def test_on_windows_the_cache_of_a_moved_or_copied_folder_is_dropped(self):
-        cache = CACHE.format("C:/Users/thomas/m55m1-vision-demo/firmware")
-        for source in ("C:\\Users\\thomas\\copy\\firmware", "D:\\Users\\thomas\\m55m1-vision-demo\\firmware"):
+        cache = CACHE.format("C:/Users/someone/m55m1-vision-demo/firmware")
+        for source in ("C:\\Users\\someone\\copy\\firmware", "D:\\Users\\someone\\m55m1-vision-demo\\firmware"):
             self.assertTrue(build.cache_is_stale(cache, source, ntpath), source)
 
     def test_on_macos_and_linux_the_text_decides_as_before(self):
