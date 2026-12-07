@@ -49,7 +49,7 @@ jobs:
           python-version: '3.13'
 
       - name: Arm GNU toolchain
-        uses: carlosperate/arm-none-eabi-gcc-action@0cc83a7330501be1848887e2966aaceb49a4bb12 # v1.9.1
+        uses: carlosperate/arm-none-eabi-gcc-action@49f4db4520f840e77ab1e99b24cfac2c540a21b1 # v1.14.1
         with:
           release: ${{ matrix.gcc }}
 
@@ -88,9 +88,11 @@ jobs:
         run: |
           mkdir -p firmware/generated
           printf '#define BUILD_ID "build-check"\n' > firmware/generated/build_id.h
-          PKG="$(python -c "import pathlib; print(pathlib.Path('build/model_library/hard').resolve().as_posix())")"
+          # Full paths in the form CMake reads on every system, also on Windows.
+          full() { python -c "import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_posix())" "$1"; }
           cmake -S firmware -B build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=firmware/cmake/arm-none-eabi-m55.cmake "-DMODEL_PACKAGE=$PKG"
+            "-DCMAKE_TOOLCHAIN_FILE=$(full firmware/cmake/arm-none-eabi-m55.cmake)" \
+            "-DMODEL_PACKAGE=$(full build/model_library/hard)"
           cmake --build build
           arm-none-eabi-size build/firmware.elf
           ls -l build/firmware.bin
