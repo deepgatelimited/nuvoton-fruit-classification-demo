@@ -12,7 +12,7 @@ Board support copied from Nuvoton, under Apache-2.0 (see `LICENSE`). It is kept 
 
 Every change to a file in this folder gets a line here.
 
-- `BoardInit.cpp`: SD card setup removed.
+- `BoardInit.cpp`: SD card setup removed. The line `#define HYPERRAM_SPIM_PORT SPIM0` removed: nothing used it.
 - `GCC/gcc.ld`: `.ramfunc` is kept in ITCM. The self-update routine runs from there.
 - `Device/VCOM/vcom_serial.c`: `VCOM_LineCoding` returns at once. There is no UART behind the USB port.
 
@@ -20,4 +20,4 @@ Every change to a file in this folder gets a line here.
 
 USB video, the HM1055 sensor driver, loading a model from the SD card, and the LCD code. This board and this demo use none of them.
 
-`firmware/app/main.cpp` started from the template's `main.cpp` and is now our own file.
+`firmware/app/main.cpp` is our own file. The template has no `main.cpp`: Nuvoton's tool generates one from `NuML_TFLM_Tool/imgclass_codegen/main_cpp_tmpl.jinja2`, and ours started from that.
