@@ -101,6 +101,8 @@ As of December 2026. Tell the user the line for their system before any setup st
 
 From an empty dataset to a model running on the board. Each step ends on a check. Move on when the check passes.
 
+**If your commands run in a sandbox, run `./board` outside it from step 2 on.** Codex on Windows runs commands in one. Inside it the user's browser cannot open the pages `./board` serves, and the board's serial port may be blocked too. Ask the user for that approval once, before step 2.
+
 1. **Set up.** Ask the user first: it installs Python tools into this folder and downloads 600 MB. Then `./board setup`. The first run takes a few minutes: it downloads 600 MB and installs the Python tools. For what it marks as MISSING, ask the user before installing. Done when it prints `Setup complete`.
 2. **Find the board.** `./board info`. Done when it prints a build id and the class names. `Board not found` on a new board: see "The first flash".
 3. **Record.** `./board record` serves the recorder page and keeps running, so start it in the background. Ask the user to open http://127.0.0.1:8790/record, record every class there, and say when they are done. One class is the empty scene. For the fridge story the classes are `apple`, `bananas`, `oranges`, `other` and `empty`.
@@ -221,7 +223,8 @@ The link protocol between board and host is specified in `firmware/app/usb_link.
 - **`DLL load failed while importing regor` on Windows.** Vela cannot start: the Microsoft Visual C++ Redistributable is missing. `./board setup` names the install. Ask the user first.
 - **`ARCHIVE_FILE_OUTSIDE_ALLOWED_ROOTS` from `upload_dataset`.** The DeepGate MCP server reads only the folders the agent's session started with, and this repo is not one of them. Adding the folder later did not help in our test. Use `dg dataset upload build/dataset.zip`, or start the agent inside this repo's folder.
 - **On Windows `git status` lists `stand/*.step` as modified, and nobody touched them.** Line endings, in a clone that is older than the repo's `.gitattributes` file. `git checkout -- stand` puts them right.
-- **`The serial port is busy`.** Only one program can hold the board's serial port. A live view steps aside for every `./board` command on its own. Anything else must be closed first, and ask the user before stopping a program you did not start. On macOS `lsof | grep usbmodem` finds it.
+- **`The serial port is busy`.** Only one program can hold the board's serial port. A live view steps aside for every `./board` command on its own. Anything else must be closed first, and ask the user before stopping a program you did not start. On macOS `lsof | grep usbmodem` finds it. When nothing else holds the port and your commands run in a sandbox, run this one outside it.
+- **The page at http://127.0.0.1:8790 does not open, although `./board record` or `./board view` says it is on.** The command runs inside your sandbox, and a browser outside cannot reach in. Seen with Codex on Windows. Stop it and start it outside the sandbox, or ask the user to run it in their own terminal.
 
 ## What the code does not tell you
 

@@ -486,7 +486,9 @@ def main():
     except serial.SerialException:
         sys.exit("The serial port is busy, or the board was unplugged.\n"
                  "Only one program can talk to the board at a time. Close the other one "
-                 "(another ./board command, a serial monitor) and try again.")
+                 "(another ./board command, a serial monitor) and try again.\n"
+                 "Run by an AI agent? Its sandbox may block the port as well: "
+                 "run this command outside the sandbox.")
     finally:
         try:
             if link is not None:
