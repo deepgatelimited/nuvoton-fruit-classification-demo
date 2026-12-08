@@ -18,6 +18,12 @@ Take photos with the board's camera, fine-tune an image classifier on [DeepGate]
 
 ```bash
 ./board setup        # Python tools with Arm's Vela compiler, and Nuvoton's board package
+
+# Once, on a new board: the first flash
+./board deploy-lib handover/model-library/example/person_detect.tflite --labels "no person,person" --no-flash
+./board recover      # then hold the User button, tap the Reset button, release the User button
+./board info         # prints the build id when the board runs the demo
+
 ./board record       # recorder page: take the photos for each class
 ./board pack         # check the photos and zip them for DeepGate
 ```
@@ -39,7 +45,7 @@ The MCP server puts the model into `deepgate-downloads/`. The `dg` command puts 
 ./board view         # live result page on http://127.0.0.1:8790
 ```
 
-A new board needs one first flash through its USB bootloader: run `./board recover` first, then hold User, tap Reset, release User. On a Mac it asks for your password. [`AGENTS.md`](AGENTS.md) has the steps for each system, and what to do when something fails.
+A new board runs Nuvoton's own firmware, so it needs the first flash once, through its USB bootloader. `deploy-lib` builds a firmware with the starter model that ships in this repo, and `recover` writes it. Start `./board recover` first, then press the buttons. On a Mac it asks for your password. From then on `./board deploy` updates the board over USB with no buttons. [`AGENTS.md`](AGENTS.md) has the steps for each system, and what to do when something fails.
 
 `./board` without arguments lists every command. On Windows, type the same commands in PowerShell. In cmd it is `board` instead of `./board`.
 
